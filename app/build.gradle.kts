@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.baselineprofile)
@@ -22,6 +24,12 @@ val hasReleaseSigning = releaseKeystore.isFile && listOf(
     releaseKeyAlias,
     releaseKeyPassword,
 ).all { !it.isNullOrBlank() }
+
+// Svaga+ staging address for local debug builds only. It lives in the git-ignored
+// local.properties (`svaga.stagingUrl=https://...`) and never reaches CI or release APKs.
+val svagaStagingUrl: String = rootProject.file("local.properties").takeIf { it.isFile }?.let { file ->
+    Properties().apply { file.inputStream().use { load(it) } }.getProperty("svaga.stagingUrl")
+}?.trim().orEmpty()
 
 android {
     signingConfigs {
@@ -49,6 +57,7 @@ android {
         targetSdk = 36
         versionCode = 18
         versionName = "1.6.0-svaga1"
+        buildConfigField("String", "SVAGA_STAGING_URL", "\"\"")
     }
 
     buildTypes {
@@ -56,6 +65,7 @@ android {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-DEBUG"
             signingConfig = signingConfigs.getByName("debug")
+            buildConfigField("String", "SVAGA_STAGING_URL", "\"${svagaStagingUrl.replace("\\", "").replace("\"", "")}\"")
         }
         release {
             isShrinkResources = true
@@ -150,6 +160,8 @@ dependencies {
 
     // Debug tools - LeakCanary for memory leak detection
     debugImplementation("com.squareup.leakcanary:leakcanary-android:2.14")
+    // Debug tools - HTTP inspector for the Svaga+ client (debug source set only)
+    debugImplementation("com.github.chuckerteam.chucker:library:4.1.0")
 
     // Testing dependencies
     testImplementation("junit:junit:4.13.2")

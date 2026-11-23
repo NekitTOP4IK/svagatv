@@ -87,6 +87,42 @@ verifies the exact configured factory is retained and the previous stream factor
 cannot leak into the next source. These cover the pre-existing factory gap flagged
 by Opus, including default-off Cast playback.
 
+### Svaga+ local development and dev tools (SvagaTV)
+
+Local setup on Windows:
+
+- JDK 21 is required (`jvmToolchain(21)`). If `JAVA_HOME` points at an older JDK,
+  Hilt's Java compile fails with `invalid source release: 21`; point `JAVA_HOME`
+  at JDK 21 (for example Temurin 21 or Android Studio's bundled JBR).
+- `local.properties` (git-ignored) holds `sdk.dir` and, optionally,
+  `svaga.stagingUrl=https://...`. The staging address reaches `BuildConfig` in
+  debug builds only; CI and release APKs never contain it.
+
+Phone loop: enable Wireless debugging (Android 11+), pair once with
+`adb pair IP:PORT`, then `adb connect IP:PORT` and `.\gradlew.bat installDebug`.
+For a local Svaga+ server run the backend (port 5016) and the Vite dev server
+(port 5170, proxies `/api`, `/socket.io`, `/cdn`), then `adb reverse tcp:5170
+tcp:5170` and choose "Local" in the dev menu. Debug builds allow cleartext HTTP
+only for `localhost` and `127.0.0.1` (`src/debug/res/xml/network_security_config.xml`).
+
+Dev menu (debug builds only; Settings → Svaga+ → Developer tools, or tap the
+yellow "DEV · <backend>" chip at the top of any screen; long-press hides it):
+
+- Backend presets Prod / Staging (when configured) / Local / custom. Each backend
+  keeps its own Svaga+ account; prod keeps the legacy storage keys.
+- Account: decoded viewer JWT (id, type, expiry), "check token on server",
+  "corrupt token" (the next `/api/viewer/me` must drop the account: the server
+  answers 422 for a bad signature, 401 for a missing/expired token).
+- WebView: clear Twitch cookies (next Svaga+ sign-in asks for the Twitch password)
+  and clear the Svaga+ site storage for the active backend.
+- Network: Chucker inspector for the Svaga+ HTTP client; `Authorization`,
+  `Cookie` and `Set-Cookie` are redacted.
+
+The dev code lives in `app/src/debug/` and is reached through the reflective
+`devtools/DevTools` facade, which falls back to a no-op in release and the
+baseline-profile build types. `SvagaBackendTest` and `SvagaJwtTest` cover backend
+presets, per-backend storage keys, JWT decoding and the 401/422 rejection rule.
+
 ### Startup profile generation
 
 See [profile tooling](../baselineprofile/README.md) for reproducible capture and physical cold-start

@@ -53,7 +53,7 @@ class SvagaAuthManager @Inject constructor(
         }
         val (me, status) = api.getViewerMe(cleanToken)
         if (me == null) {
-            if (status == 401) clearAccount()
+            if (isRejectedTokenStatus(status)) clearAccount()
             return Result.failure(IllegalStateException("Токен отклонён сервером Свага+ ($status)"))
         }
         persistAccount(me)
@@ -73,7 +73,7 @@ class SvagaAuthManager @Inject constructor(
             aliasManager.syncWithServer(token)
             return me
         }
-        if (status == 401) {
+        if (isRejectedTokenStatus(status)) {
             clearAccount()
         }
         return _account.value
@@ -83,47 +83,73 @@ class SvagaAuthManager @Inject constructor(
         clearAccount()
     }
 
+    /** Reloads the account stored for the backend that is now active. */
+    fun onBackendChanged() {
+        _account.value = loadStoredAccount()
+        if (currentToken != null) {
+            scope.launch {
+                refreshAccount()
+            }
+        }
+    }
+
+    /** Dev tools only: replaces the stored token without asking the server. */
+    fun overrideTokenForDebug(rawToken: String) {
+        val account = _account.value ?: return
+        val updated = account.copy(token = rawToken)
+        persistAccount(updated)
+        _account.value = updated
+    }
+
+    private fun key(base: String): String = base + SvagaBackend.storageSuffix(api.getBackendUrl())
+
     private fun loadStoredAccount(): SvagaViewerAccount? {
         val prefs = context.tokenPrefs()
-        val token = prefs.getString(KEY_SVAGA_TOKEN, null)?.takeIf { it.isNotBlank() } ?: return null
-        val login = prefs.getString(KEY_SVAGA_LOGIN, null).orEmpty()
+        val token = prefs.getString(key(KEY_SVAGA_TOKEN), null)?.takeIf { it.isNotBlank() } ?: return null
+        val login = prefs.getString(key(KEY_SVAGA_LOGIN), null).orEmpty()
         return SvagaViewerAccount(
             token = token,
             twitchLogin = login,
-            avatarUrl = prefs.getString(KEY_SVAGA_AVATAR, null),
-            telegramLinked = prefs.getBoolean(KEY_SVAGA_TG_LINKED, false),
-            colorBanned = prefs.getBoolean(KEY_SVAGA_COLOR_BANNED, false),
-            colorBanReason = prefs.getString(KEY_SVAGA_COLOR_BAN_REASON, null),
-            lastCheckedAt = prefs.getLong(KEY_SVAGA_CHECKED_AT, 0L),
+            avatarUrl = prefs.getString(key(KEY_SVAGA_AVATAR), null),
+            telegramLinked = prefs.getBoolean(key(KEY_SVAGA_TG_LINKED), false),
+            colorBanned = prefs.getBoolean(key(KEY_SVAGA_COLOR_BANNED), false),
+            colorBanReason = prefs.getString(key(KEY_SVAGA_COLOR_BAN_REASON), null),
+            lastCheckedAt = prefs.getLong(key(KEY_SVAGA_CHECKED_AT), 0L),
         )
     }
 
     private fun persistAccount(account: SvagaViewerAccount) {
         context.tokenPrefs().edit {
-            putString(KEY_SVAGA_TOKEN, account.token)
-            putString(KEY_SVAGA_LOGIN, account.twitchLogin)
-            putString(KEY_SVAGA_AVATAR, account.avatarUrl)
-            putBoolean(KEY_SVAGA_TG_LINKED, account.telegramLinked)
-            putBoolean(KEY_SVAGA_COLOR_BANNED, account.colorBanned)
-            putString(KEY_SVAGA_COLOR_BAN_REASON, account.colorBanReason)
-            putLong(KEY_SVAGA_CHECKED_AT, account.lastCheckedAt)
+            putString(key(KEY_SVAGA_TOKEN), account.token)
+            putString(key(KEY_SVAGA_LOGIN), account.twitchLogin)
+            putString(key(KEY_SVAGA_AVATAR), account.avatarUrl)
+            putBoolean(key(KEY_SVAGA_TG_LINKED), account.telegramLinked)
+            putBoolean(key(KEY_SVAGA_COLOR_BANNED), account.colorBanned)
+            putString(key(KEY_SVAGA_COLOR_BAN_REASON), account.colorBanReason)
+            putLong(key(KEY_SVAGA_CHECKED_AT), account.lastCheckedAt)
         }
     }
 
     private fun clearAccount() {
         context.tokenPrefs().edit {
-            remove(KEY_SVAGA_TOKEN)
-            remove(KEY_SVAGA_LOGIN)
-            remove(KEY_SVAGA_AVATAR)
-            remove(KEY_SVAGA_TG_LINKED)
-            remove(KEY_SVAGA_COLOR_BANNED)
-            remove(KEY_SVAGA_COLOR_BAN_REASON)
-            remove(KEY_SVAGA_CHECKED_AT)
+            remove(key(KEY_SVAGA_TOKEN))
+            remove(key(KEY_SVAGA_LOGIN))
+            remove(key(KEY_SVAGA_AVATAR))
+            remove(key(KEY_SVAGA_TG_LINKED))
+            remove(key(KEY_SVAGA_COLOR_BANNED))
+            remove(key(KEY_SVAGA_COLOR_BAN_REASON))
+            remove(key(KEY_SVAGA_CHECKED_AT))
         }
         _account.value = null
     }
 
     companion object {
+        /**
+         * flask-jwt-extended answers 401 for a missing or expired token and 422 for a
+         * malformed or wrongly signed one; both mean the stored token is dead.
+         */
+        fun isRejectedTokenStatus(status: Int): Boolean = status == 401 || status == 422
+
         private const val KEY_SVAGA_TOKEN = "svaga_viewer_token"
         private const val KEY_SVAGA_LOGIN = "svaga_viewer_login"
         private const val KEY_SVAGA_AVATAR = "svaga_viewer_avatar"

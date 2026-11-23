@@ -18,6 +18,7 @@ import coil3.network.NetworkResponse
 import coil3.network.NetworkResponseBody
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.util.DebugLogger
+import com.github.andreyasadchy.xtra.devtools.DevTools
 import com.github.andreyasadchy.xtra.util.C
 import android.os.StrictMode
 import com.github.andreyasadchy.xtra.util.HttpEngineUtils
@@ -50,6 +51,7 @@ class ThystTVApp : Application(), Configuration.Provider, SingletonImageLoader.F
         super.onCreate()
         INSTANCE = this
         setupStrictMode()
+        DevTools.install(this)
     }
 
     @Inject

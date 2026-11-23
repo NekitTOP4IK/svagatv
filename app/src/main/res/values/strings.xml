@@ -1002,6 +1002,9 @@
     <string name="svaga_manage_aliases_title" tools:ignore="MissingTranslation">Manage Aliases</string>
     <string name="svaga_manage_aliases_summary" tools:ignore="MissingTranslation">%1$d custom nicknames saved</string>
     <string name="svaga_backend_url_title" tools:ignore="MissingTranslation">Svaga+ Backend URL</string>
+    <string name="svaga_dev_tools_title" tools:ignore="MissingTranslation">Developer tools</string>
+    <string name="svaga_dev_tools_summary" tools:ignore="MissingTranslation">Backend, account, network and socket diagnostics. Debug builds only.</string>
+    <string name="svaga_backend_url_invalid" tools:ignore="MissingTranslation">Enter an address starting with https:// or http://</string>
     <string name="svaga_swagometer_format" tools:ignore="MissingTranslation">Свагометр: %1$s · Соц. рейтинг: %2$d</string>
     <string name="svaga_set_alias" tools:ignore="MissingTranslation">Set custom nickname (Alias)</string>
     <string name="svaga_alias_hint" tools:ignore="MissingTranslation">Custom nickname for %1$s (leave empty to reset)</string>

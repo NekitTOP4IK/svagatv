@@ -141,6 +141,27 @@ class SvagaRepository @Inject constructor(
         }
     }
 
+    /**
+     * Drops everything fetched from the previous backend and reopens the active channel
+     * against the new one. Called after the backend address changes.
+     */
+    fun resetForBackendChange() {
+        val reopen = activeChannel
+        socketClient.leaveChannel(null)
+        activeChannel = null
+        channels.values.forEach { state ->
+            state.batchTimerJob?.cancel()
+            state.loadingSnapshotJob?.cancel()
+        }
+        channels.clear()
+        badgeCardCache.evictAll()
+        socialRatingCache.clear()
+        socialStatusCache.clear()
+        cooldown.clearAll()
+        _visualUpdates.tryEmit(null)
+        if (reopen != null) openChannel(reopen)
+    }
+
     fun closeChannel(channelLogin: String? = null) {
         val norm = channelLogin?.trim()?.lowercase()
         if (norm == null || activeChannel == norm) {

@@ -13,6 +13,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
 import java.security.MessageDigest
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -35,7 +36,7 @@ class SvagaFontManager @Inject constructor(
     }
     private val loadedTypefaces = ConcurrentHashMap<String, Typeface>()
     private val presetRegistry = ConcurrentHashMap<String, SvagaFontPreset>()
-    private val inFlightIds = ConcurrentHashMap.newKeySet<String>()
+    private val inFlightIds: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
 
     var onFontReadyCallback: (() -> Unit)? = null
 

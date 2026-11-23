@@ -16,11 +16,15 @@ import androidx.core.view.updatePadding
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.preference.EditTextPreference
 import androidx.preference.Preference
 import com.github.andreyasadchy.xtra.R
+import com.github.andreyasadchy.xtra.devtools.DevTools
 import com.github.andreyasadchy.xtra.svagaplus.SvagaAliasManager
 import com.github.andreyasadchy.xtra.svagaplus.SvagaAuthDialog
 import com.github.andreyasadchy.xtra.svagaplus.SvagaAuthManager
+import com.github.andreyasadchy.xtra.svagaplus.SvagaBackendSwitcher
+import com.github.andreyasadchy.xtra.svagaplus.SvagaPlusApi
 import com.github.andreyasadchy.xtra.util.getAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
@@ -35,6 +39,9 @@ class SvagaSettingsFragment : MaterialPreferenceFragment() {
 
     @Inject
     lateinit var aliasManager: SvagaAliasManager
+
+    @Inject
+    lateinit var backendSwitcher: SvagaBackendSwitcher
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         setPreferencesFromResource(R.xml.svaga_preferences, rootKey)
@@ -61,6 +68,29 @@ class SvagaSettingsFragment : MaterialPreferenceFragment() {
             showManageAliasesDialog()
             true
         }
+
+        findPreference<EditTextPreference>(SvagaPlusApi.PREF_SVAGA_BACKEND_URL)?.setOnPreferenceChangeListener { pref, newValue ->
+            val applied = backendSwitcher.switchTo(newValue as? String)
+            if (applied == null) {
+                Toast.makeText(requireContext(), R.string.svaga_backend_url_invalid, Toast.LENGTH_LONG).show()
+            } else {
+                (pref as EditTextPreference).text = applied
+            }
+            false
+        }
+
+        findPreference<Preference>("svaga_dev_tools")?.apply {
+            isVisible = DevTools.isAvailable
+            setOnPreferenceClickListener {
+                DevTools.openMenu(requireContext())
+                true
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        findPreference<EditTextPreference>(SvagaPlusApi.PREF_SVAGA_BACKEND_URL)?.text = backendSwitcher.currentUrl
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {

@@ -1,6 +1,7 @@
 package com.github.andreyasadchy.xtra.svagaplus
 
 import android.content.Context
+import com.github.andreyasadchy.xtra.devtools.DevTools
 import com.github.andreyasadchy.xtra.util.prefs
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -26,7 +27,6 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.net.URLEncoder
-import java.time.Instant
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -41,18 +41,12 @@ class SvagaPlusApi @Inject constructor(
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .writeTimeout(8, TimeUnit.SECONDS)
+        .apply { DevTools.svagaInterceptors(context).forEach(::addInterceptor) }
         .build()
 
-    fun getBackendUrl(): String {
-        val raw = context.prefs().getString(PREF_SVAGA_BACKEND_URL, DEFAULT_BACKEND_URL)
-            ?.trim()
-            ?.trimEnd('/')
-        return if (!raw.isNullOrEmpty() && (raw.startsWith("https://") || raw.startsWith("http://"))) {
-            raw
-        } else {
-            DEFAULT_BACKEND_URL
-        }
-    }
+    fun getBackendUrl(): String =
+        SvagaBackend.normalize(context.prefs().getString(PREF_SVAGA_BACKEND_URL, DEFAULT_BACKEND_URL))
+            ?: DEFAULT_BACKEND_URL
 
     fun resolveAbsoluteUrl(urlOrPath: String?): String? {
         if (urlOrPath.isNullOrBlank()) return null
@@ -286,7 +280,7 @@ class SvagaPlusApi @Inject constructor(
             httpClient.newCall(req).execute().use { res ->
                 val text = res.body.string()
                 val bodyObj = parseJsonObjectOrNull(text)
-                if (res.code == 401) {
+                if (SvagaAuthManager.isRejectedTokenStatus(res.code)) {
                     return@use SvagaVoteResult(ok = false, error = "not_authenticated")
                 }
                 if (!res.isSuccessful) {
@@ -637,16 +631,7 @@ class SvagaPlusApi @Inject constructor(
                 if (!d.isFinite()) return null
                 return if (d < 1e12) kotlin.math.round(d * 1000.0).toLong() else kotlin.math.round(d).toLong()
             }
-            return try {
-                val normalized = if (Regex("""(?:Z|[+-]\d{2}:?\d{2})$""", RegexOption.IGNORE_CASE).containsMatchIn(raw)) {
-                    raw
-                } else {
-                    "${raw}Z"
-                }
-                Instant.parse(normalized).toEpochMilli()
-            } catch (_: Exception) {
-                null
-            }
+            return SvagaIsoTime.parseMillis(raw)
         }
     }
 }

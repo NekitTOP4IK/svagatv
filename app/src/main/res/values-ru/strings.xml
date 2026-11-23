@@ -751,6 +751,9 @@
     <string name="svaga_manage_aliases_title">Управление алиасами</string>
     <string name="svaga_manage_aliases_summary">Сохранено алиасов: %1$d</string>
     <string name="svaga_backend_url_title">Сервер Свага+</string>
+    <string name="svaga_dev_tools_title">Разработка</string>
+    <string name="svaga_dev_tools_summary">Бэкенд, аккаунт, сеть и сокет. Только в debug-сборках.</string>
+    <string name="svaga_backend_url_invalid">Введите адрес, начинающийся с https:// или http://</string>
     <string name="svaga_swagometer_format">Свагометр: %1$s · Соц. рейтинг: %2$d</string>
     <string name="svaga_set_alias">Задать кастомный ник (алиас)</string>
     <string name="svaga_alias_hint">Кастомный ник для %1$s (оставьте пустым для сброса)</string>

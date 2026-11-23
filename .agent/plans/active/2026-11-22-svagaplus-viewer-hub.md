@@ -121,7 +121,22 @@ Reason: spans two repositories, changes the auth UX, adds a new top-level screen
 0. Move the current uncommitted Svaga+ work off `master` onto a feature branch
    and commit it as the baseline (maintainer decision).
 
-0b. Dev build and test infrastructure (app + CI PR, before step 1).
+0b. Dev tools for the local loop (app PR on `feat/dev-tools`, before step 1).
+   Scope for this pass (solo developer): debug-only dev menu, backend presets
+   with the staging URL from `local.properties`, token storage per backend,
+   Chucker on the Svaga+ client, debug cleartext for `localhost`, the
+   environment chip, and the 401/422 fix below. The `dev` build type, stable CI
+   key and pre-release channel move to a later optional step 0c.
+   - Fix found on 2026-11-23: the server answers 422 (flask-jwt-extended
+     `invalid_token_loader`) for a malformed or bad-signature JWT, 401 only for
+     a missing/expired one (checked on staging). `SvagaAuthManager` cleared the
+     account only on 401, so a dead token kept the app "connected" forever.
+     Treat both 401 and 422 from `/api/viewer/me` as a rejected token.
+   - Dev menu code lives in `src/debug/`; main code reaches it through a
+     reflective `DevTools` facade that falls back to a no-op, so release and the
+     baseline-profile build types compile and ship without it.
+
+0c. (Optional, later) Distributable dev builds (app + CI PR).
    - New `dev` build type: `.dev` suffix, R8 like release, signed with a
      stable dev key from GitHub Secrets (never committed). Fix
      `debug-build.yml`, which generates a new keystore per run (APKs from
@@ -224,6 +239,18 @@ Automated checks:
 - [ ] `./gradlew lintDebug` (UI/resources)
 - [ ] Server: backend pytest for changed routes
 
+Human QA required for step 0b (dev tools):
+
+- [ ] Upgrade a debug build that is already signed in to Svaga+ on prod: still
+      signed in afterwards (legacy storage keys kept)
+- [ ] Dev menu: switch Prod → Staging → Prod; each keeps its own account; chat
+      badges reload from the selected backend; the chip shows the backend
+- [ ] "Corrupt token" then "Check token on server": account is dropped (422)
+- [ ] Local preset with `adb reverse tcp:5170 tcp:5170` loads badges over HTTP
+- [ ] Chucker lists Svaga+ requests with `Authorization` redacted
+- [ ] Release build: no "Developer tools" entry, no chip, no Chucker notification
+- [ ] Chip does not cover toolbar actions on phone, tablet and TV; hidden in PiP
+
 Human QA required:
 
 - [ ] Fresh install: Twitch sign-in -> Connect Svaga+ prompt -> connected in one tap
@@ -267,6 +294,18 @@ Human QA completed:
   locked: use a secret header/cookie/query gate, not `auth_basic` (it collides
   with `Authorization: Bearer`), return 403 not 401 (the app logs out on 401),
   and keep webhooks, `/api/health` and `/cdn/` open.
+- 2026-11-23: Step 0b implemented on `feat/dev-tools`. Local toolchain set up
+  (Temurin JDK 21, Android Studio with SDK at `D:\Programms\AndroidSDK`;
+  `local.properties` previously pointed at a foreign Linux SDK path). Checks:
+  `assembleDebug`, `assembleRelease`, `lintDebug` (0 errors) pass; all 22
+  Svaga+ unit tests pass; full `testDebugUnitTest` ran 1471 tests with 2
+  failures in `FeaturePortsMigrationTest` (`SQLITE_CANTOPEN` under Robolectric
+  on Windows; DB migration code untouched here; not yet re-run on `main` to
+  confirm it is pre-existing). Release APK scanned: no `DevToolsActivity`,
+  Chucker or staging address. lintDebug also caught 5 NewApi errors in the
+  baseline Svaga+ code (API 24 `ConcurrentHashMap.newKeySet`, API 26
+  `Instant.parse` on minSdk 23); fixed with `Collections.newSetFromMap` and a
+  `java.time`-free `SvagaIsoTime` parser. Human QA for 0b not done yet.
 
 ## Decisions
 
