@@ -75,6 +75,7 @@ import com.github.andreyasadchy.xtra.ui.common.UpdateDialogController
 import com.github.andreyasadchy.xtra.ui.game.GameMediaFragmentDirections
 import com.github.andreyasadchy.xtra.ui.game.GamePagerFragmentDirections
 import com.github.andreyasadchy.xtra.ui.games.GamesFragmentDirections
+import com.github.andreyasadchy.xtra.svagaplus.SvagaConnectPrompt
 import com.github.andreyasadchy.xtra.ui.login.LoginActivity
 import com.github.andreyasadchy.xtra.ui.player.LiveRewind
 import com.github.andreyasadchy.xtra.ui.player.PreparedLiveRewind
@@ -97,6 +98,7 @@ import com.github.andreyasadchy.xtra.util.tokenPrefs
 import com.github.andreyasadchy.xtra.util.update.UpdateHost
 import com.google.android.material.color.MaterialColors
 import dagger.hilt.android.AndroidEntryPoint
+import javax.inject.Inject
 import java.util.Timer
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.schedule
@@ -119,6 +121,9 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private val viewModel: MainViewModel by viewModels()
+
+    @Inject
+    lateinit var svagaConnectPrompt: SvagaConnectPrompt
     private lateinit var navController: NavController
     private var tvNavigation: TvNavigationFocus? = null
     private val tvNavigationBack = object : OnBackPressedCallback(false) {
@@ -552,6 +557,9 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         restorePlayerFragment()
+        if (playerFragment == null) {
+            svagaConnectPrompt.maybeShow(this, binding.navBar)
+        }
     }
 
     override fun onDestroy() {

@@ -239,6 +239,22 @@ Automated checks:
 - [ ] `./gradlew lintDebug` (UI/resources)
 - [ ] Server: backend pytest for changed routes
 
+Human QA required for step 1 (native sign-in):
+
+- [ ] Signed in to Twitch in the app, never allowed Svaga+: the sheet shows
+      Twitch's "Authorize" page; after it the sheet closes and chat badges load
+- [ ] Already allowed before: the sheet closes by itself in a second or two
+- [ ] Twitch cookies cleared (dev menu): Twitch asks for login, then it works
+- [ ] "Cancel" on the Twitch page: "Sign-in was cancelled", Retry works
+- [ ] No network: error text and Retry, no crash; rotate during sign-in
+- [ ] After Twitch sign-in on a fresh install: "Connect Svaga+" snackbar once,
+      above the bottom bar; not shown again for the same Twitch account
+- [ ] Dev menu "Corrupt token" + "Check token": next app start shows
+      "Svaga+ session expired · Reconnect"; Settings → Svaga+ says it too
+- [ ] Vote in a user card while signed out opens the same sheet
+- [ ] Not linked to Telegram: success toast asks to link Telegram
+- [ ] Android TV: no snackbar; sign-in reachable from Settings → Svaga+
+
 Human QA required for step 0b (dev tools):
 
 - [ ] Upgrade a debug build that is already signed in to Svaga+ on prod: still
@@ -306,6 +322,21 @@ Human QA completed:
   baseline Svaga+ code (API 24 `ConcurrentHashMap.newKeySet`, API 26
   `Instant.parse` on minSdk 23); fixed with `Collections.newSetFromMap` and a
   `java.time`-free `SvagaIsoTime` parser. Human QA for 0b not done yet.
+- 2026-11-23: Step 1 implemented on `feat/svaga-signin` (on top of
+  `feat/dev-tools`). `SvagaAuthDialog` now loads only the Twitch authorize
+  link from `beginSignIn()` (checked by `SvagaOAuth`: https `id.twitch.tv`,
+  `response_type=code`, our `redirect_uri` and `state`), catches the
+  `<backend>/viewer-connect` redirect in `shouldOverrideUrlLoading` and
+  `onPageStarted`, verifies `state`, and exchanges the code once; the site and
+  `localStorage` scraping are gone, with error text and Retry. A rejected
+  stored token sets a per-backend "reconnect needed" flag. `SvagaConnectPrompt`
+  (injected into `MainActivity`, called from `onResume` when no player is open,
+  not on TV) shows "Reconnect" or, once per Twitch account, "Connect Svaga+".
+  Paste token, backend URL and dev tools moved to an "Advanced" category.
+  Checks: `assembleDebug`, `lintDebug` (0 errors), 30 Svaga+ unit tests pass
+  (8 new in `SvagaOAuthTest`). `assembleRelease` not re-run for this step.
+  Human QA not done. Telegram linking stays for step 2; until then a
+  not-linked account gets a toast only.
 
 ## Decisions
 

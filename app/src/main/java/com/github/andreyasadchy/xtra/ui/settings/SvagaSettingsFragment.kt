@@ -115,7 +115,13 @@ class SvagaSettingsFragment : MaterialPreferenceFragment() {
                         logoutPref?.isVisible = true
                     } else {
                         statusPref?.title = getString(R.string.svaga_account_connect)
-                        statusPref?.summary = getString(R.string.svaga_account_disconnected_summary)
+                        statusPref?.summary = getString(
+                            if (authManager.reconnectNeeded.value) {
+                                R.string.svaga_account_reconnect_summary
+                            } else {
+                                R.string.svaga_account_disconnected_summary
+                            }
+                        )
                         logoutPref?.isVisible = false
                     }
                 }

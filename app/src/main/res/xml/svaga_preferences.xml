@@ -14,12 +14,6 @@
             app:singleLineTitle="false" />
 
         <Preference
-            android:key="svaga_paste_token"
-            android:title="@string/svaga_paste_token_title"
-            app:iconSpaceReserved="false"
-            app:singleLineTitle="false" />
-
-        <Preference
             android:key="svaga_account_logout"
             android:title="@string/svaga_account_logout"
             app:iconSpaceReserved="false"
@@ -67,6 +61,18 @@
         <Preference
             android:key="svaga_manage_aliases"
             android:title="@string/svaga_manage_aliases_title"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:title="@string/svaga_advanced_category"
+        app:iconSpaceReserved="false">
+
+        <Preference
+            android:key="svaga_paste_token"
+            android:title="@string/svaga_paste_token_title"
             app:iconSpaceReserved="false"
             app:singleLineTitle="false" />
 

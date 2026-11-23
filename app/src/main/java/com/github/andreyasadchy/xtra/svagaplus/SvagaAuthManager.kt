@@ -14,6 +14,12 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
+data class SvagaSignInRequest(
+    val authorizeUrl: String,
+    val redirectUri: String,
+    val state: String,
+)
+
 @Singleton
 class SvagaAuthManager @Inject constructor(
     @param:ApplicationContext private val context: Context,
@@ -28,6 +34,11 @@ class SvagaAuthManager @Inject constructor(
     val currentToken: String?
         get() = _account.value?.token?.takeIf { it.isNotBlank() }
 
+    private val _reconnectNeeded = MutableStateFlow(loadReconnectFlag())
+
+    /** True after the server rejected a stored token, until the viewer reconnects or dismisses it. */
+    val reconnectNeeded: StateFlow<Boolean> = _reconnectNeeded.asStateFlow()
+
     init {
         if (currentToken != null) {
             scope.launch {
@@ -39,6 +50,26 @@ class SvagaAuthManager @Inject constructor(
     fun getViewerConnectUrl(): String = "${api.getBackendUrl()}/viewer-connect"
 
     fun getRedirectUri(): String = "${api.getBackendUrl()}/viewer-connect"
+
+    /**
+     * Starts the viewer sign-in the extension uses: asks the server for the Twitch
+     * authorize link bound to a fresh state and refuses any link that is not Twitch's
+     * or would send the code to another redirect.
+     */
+    suspend fun beginSignIn(): Result<SvagaSignInRequest> {
+        val redirectUri = getRedirectUri()
+        val state = SvagaOAuth.newState()
+        val url = api.getTwitchAuthorizeUrl(redirectUri, state)
+            ?: return Result.failure(IllegalStateException("Не удалось получить ссылку входа Twitch. Проверьте соединение и попробуйте ещё раз"))
+        if (!SvagaOAuth.isTrustedAuthorizeUrl(url, redirectUri, state)) {
+            return Result.failure(IllegalStateException("Сервер Свага+ вернул неожиданную ссылку входа"))
+        }
+        return Result.success(SvagaSignInRequest(authorizeUrl = url, redirectUri = redirectUri, state = state))
+    }
+
+    fun dismissReconnect() {
+        setReconnectFlag(false)
+    }
 
     suspend fun completeOAuthCode(code: String, redirectUri: String = getRedirectUri()): Result<SvagaViewerAccount> {
         val token = api.linkViewerTwitch(code, redirectUri)
@@ -58,6 +89,7 @@ class SvagaAuthManager @Inject constructor(
         }
         persistAccount(me)
         _account.value = me
+        setReconnectFlag(false)
         scope.launch {
             aliasManager.syncWithServer(cleanToken)
         }
@@ -75,17 +107,20 @@ class SvagaAuthManager @Inject constructor(
         }
         if (isRejectedTokenStatus(status)) {
             clearAccount()
+            setReconnectFlag(true)
         }
         return _account.value
     }
 
     fun logout() {
         clearAccount()
+        setReconnectFlag(false)
     }
 
     /** Reloads the account stored for the backend that is now active. */
     fun onBackendChanged() {
         _account.value = loadStoredAccount()
+        _reconnectNeeded.value = loadReconnectFlag()
         if (currentToken != null) {
             scope.launch {
                 refreshAccount()
@@ -102,6 +137,13 @@ class SvagaAuthManager @Inject constructor(
     }
 
     private fun key(base: String): String = base + SvagaBackend.storageSuffix(api.getBackendUrl())
+
+    private fun loadReconnectFlag(): Boolean = context.tokenPrefs().getBoolean(key(KEY_SVAGA_RECONNECT), false)
+
+    private fun setReconnectFlag(value: Boolean) {
+        context.tokenPrefs().edit { putBoolean(key(KEY_SVAGA_RECONNECT), value) }
+        _reconnectNeeded.value = value
+    }
 
     private fun loadStoredAccount(): SvagaViewerAccount? {
         val prefs = context.tokenPrefs()
@@ -157,5 +199,6 @@ class SvagaAuthManager @Inject constructor(
         private const val KEY_SVAGA_COLOR_BANNED = "svaga_viewer_color_banned"
         private const val KEY_SVAGA_COLOR_BAN_REASON = "svaga_viewer_color_ban_reason"
         private const val KEY_SVAGA_CHECKED_AT = "svaga_viewer_checked_at"
+        private const val KEY_SVAGA_RECONNECT = "svaga_viewer_reconnect_needed"
     }
 }

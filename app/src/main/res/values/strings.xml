@@ -1005,6 +1005,21 @@
     <string name="svaga_dev_tools_title" tools:ignore="MissingTranslation">Developer tools</string>
     <string name="svaga_dev_tools_summary" tools:ignore="MissingTranslation">Backend, account, network and socket diagnostics. Debug builds only.</string>
     <string name="svaga_backend_url_invalid" tools:ignore="MissingTranslation">Enter an address starting with https:// or http://</string>
+    <string name="svaga_signin_title" tools:ignore="MissingTranslation">Sign in to Svaga+ with Twitch</string>
+    <string name="svaga_signin_loading" tools:ignore="MissingTranslation">Opening Twitch…</string>
+    <string name="svaga_signin_exchanging" tools:ignore="MissingTranslation">Connecting Svaga+…</string>
+    <string name="svaga_signin_hint" tools:ignore="MissingTranslation">If you have allowed Svaga+ before, this closes by itself.</string>
+    <string name="svaga_signin_retry" tools:ignore="MissingTranslation">Try again</string>
+    <string name="svaga_signin_denied" tools:ignore="MissingTranslation">Sign-in was cancelled on the Twitch page</string>
+    <string name="svaga_signin_state_mismatch" tools:ignore="MissingTranslation">The sign-in response did not match this attempt. Try again.</string>
+    <string name="svaga_signin_success" tools:ignore="MissingTranslation">Svaga+: connected as @%1$s</string>
+    <string name="svaga_signin_success_no_tg" tools:ignore="MissingTranslation">Svaga+: connected as @%1$s. Link Telegram to unlock nickname styles.</string>
+    <string name="svaga_connect_prompt" tools:ignore="MissingTranslation">Connect Svaga+: badges and nickname styles in chat</string>
+    <string name="svaga_connect_action" tools:ignore="MissingTranslation">Connect</string>
+    <string name="svaga_reconnect_prompt" tools:ignore="MissingTranslation">Your Svaga+ session has expired</string>
+    <string name="svaga_reconnect_action" tools:ignore="MissingTranslation">Reconnect</string>
+    <string name="svaga_account_reconnect_summary" tools:ignore="MissingTranslation">Session expired. Tap to reconnect</string>
+    <string name="svaga_advanced_category" tools:ignore="MissingTranslation">Advanced</string>
     <string name="svaga_swagometer_format" tools:ignore="MissingTranslation">Свагометр: %1$s · Соц. рейтинг: %2$d</string>
     <string name="svaga_set_alias" tools:ignore="MissingTranslation">Set custom nickname (Alias)</string>
     <string name="svaga_alias_hint" tools:ignore="MissingTranslation">Custom nickname for %1$s (leave empty to reset)</string>
