@@ -1,19 +1,22 @@
 package com.github.andreyasadchy.xtra.svagaplus
 
 import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Bundle
+import android.os.Message
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
@@ -24,21 +27,31 @@ import androidx.core.content.res.use
 import androidx.core.net.toUri
 import androidx.core.view.isVisible
 import androidx.fragment.app.DialogFragment
+import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import com.github.andreyasadchy.xtra.R
+import com.google.android.material.button.MaterialButton
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * Svaga+ viewer sign-in, the same flow the browser extension uses: the server builds
- * the Twitch authorize link for `<backend>/viewer-connect`, the WebView shows only
- * Twitch's pages, and the redirect is caught before the Svaga+ site loads, so the
- * one-time code is exchanged exactly once, by the app. Twitch cookies are shared with
- * the app's own Twitch sign-in, so a viewer who already allowed Svaga+ is redirected
- * straight back and the sheet closes by itself.
+ * Svaga+ viewer sign-in and Telegram linking.
+ *
+ * Sign-in is the flow the browser extension uses: the server builds the Twitch
+ * authorize link for `<backend>/viewer-connect`, the WebView shows only Twitch's
+ * pages, and the redirect is caught before the Svaga+ site loads, so the one-time
+ * code is exchanged exactly once, by the app.
+ *
+ * Telegram linking reuses the site's own Telegram step, which the site shows only
+ * right after its own Twitch code exchange. So in that mode the same authorize link
+ * is loaded WITHOUT catching the redirect: Twitch cookies are shared, Twitch sends
+ * the code straight to the site, and the site offers the Telegram bot or Telegram
+ * Login. The sheet closes once the app's own `/viewer/me` says Telegram is linked.
  */
 @AndroidEntryPoint
 class SvagaAuthDialog : DialogFragment() {
@@ -46,17 +59,36 @@ class SvagaAuthDialog : DialogFragment() {
     @Inject
     lateinit var authManager: SvagaAuthManager
 
-    private var webView: WebView? = null
-    private var progress: ProgressBar? = null
+    private var titleView: TextView? = null
     private var statusView: TextView? = null
-    private var retryButton: Button? = null
+    private var progress: ProgressBar? = null
+    private var actionRow: LinearLayout? = null
+    private var primaryButton: MaterialButton? = null
+    private var secondaryButton: MaterialButton? = null
+    private var webContainer: FrameLayout? = null
+    private var webView: WebView? = null
+    private var popupView: WebView? = null
 
+    /** Set only while signing in; in Telegram mode the site handles the redirect itself. */
     private var request: SvagaSignInRequest? = null
     private var callbackHandled = false
+
+    private var linkMode = false
+    private var waitingForTelegram = false
+    private var linkedHandled = false
+    private var pollJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setStyle(STYLE_NORMAL, com.google.android.material.R.style.ThemeOverlay_Material3_Dialog)
+        linkMode = savedInstanceState?.getBoolean(STATE_LINK_MODE)
+            ?: (arguments?.getString(ARG_MODE) == MODE_LINK_TELEGRAM)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        // A sign-in that moved on to Telegram linking resumes there after rotation.
+        outState.putBoolean(STATE_LINK_MODE, linkMode)
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -72,13 +104,9 @@ class SvagaAuthDialog : DialogFragment() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(16f), dp(8f), dp(8f), dp(4f))
         }
-        topBar.addView(
-            TextView(ctx).apply {
-                text = getString(R.string.svaga_signin_title)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            },
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-        )
+        val title = TextView(ctx).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f) }
+        titleView = title
+        topBar.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         topBar.addView(ImageButton(ctx).apply {
             setImageResource(R.drawable.baseline_close_black_36)
             contentDescription = getString(R.string.close)
@@ -95,6 +123,23 @@ class SvagaAuthDialog : DialogFragment() {
         statusView = status
         root.addView(status)
 
+        val actions = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            setPadding(dp(12f), 0, dp(12f), dp(8f))
+            isVisible = false
+        }
+        val secondary = MaterialButton(ctx, null, androidx.appcompat.R.attr.borderlessButtonStyle)
+        val primary = MaterialButton(ctx)
+        actions.addView(secondary)
+        actions.addView(primary, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            marginStart = dp(8f)
+        })
+        actionRow = actions
+        primaryButton = primary
+        secondaryButton = secondary
+        root.addView(actions)
+
         val bar = ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = true
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3f))
@@ -102,58 +147,70 @@ class SvagaAuthDialog : DialogFragment() {
         progress = bar
         root.addView(bar)
 
-        val webContainer = FrameLayout(ctx).apply {
+        val web = FrameLayout(ctx).apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(520f))
+            isVisible = false
         }
         val wv = WebView(ctx).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            CookieManager.getInstance().setAcceptCookie(true)
-            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-            applyDarkMode(this)
-            webViewClient = SignInClient()
+            configure(this)
+            webViewClient = MainClient()
+            webChromeClient = PopupChromeClient()
         }
         webView = wv
-        webContainer.addView(wv)
-
-        val retry = Button(ctx).apply {
-            text = getString(R.string.svaga_signin_retry)
-            isVisible = false
-            setOnClickListener { start() }
-        }
-        retryButton = retry
-        webContainer.addView(
-            retry,
-            FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER),
-        )
-        root.addView(webContainer)
+        web.addView(wv)
+        webContainer = web
+        root.addView(web)
         return root
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        start()
+        viewLifecycleOwner.lifecycleScope.launch {
+            authManager.account.collect { account ->
+                if (linkMode && account?.telegramLinked == true) onTelegramLinked()
+            }
+        }
+        if (linkMode) startTelegramLink() else startSignIn()
     }
 
     override fun onStart() {
         super.onStart()
         dialog?.window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        dialog?.setOnKeyListener { _, keyCode, event ->
+            if (keyCode != KeyEvent.KEYCODE_BACK || event.action != KeyEvent.ACTION_UP) return@setOnKeyListener false
+            val popup = popupView
+            val main = webView
+            when {
+                popup != null -> closePopup(popup)
+                main != null && webContainer?.isVisible == true && main.canGoBack() -> main.goBack()
+                else -> return@setOnKeyListener false
+            }
+            true
+        }
     }
 
-    private fun start() {
+    override fun onResume() {
+        super.onResume()
+        // Back from the Telegram app: check at once instead of waiting for the next poll.
+        if (linkMode && waitingForTelegram) checkTelegramLinked()
+    }
+
+    // region sign-in
+
+    private fun startSignIn() {
+        titleView?.text = getString(R.string.svaga_signin_title)
         callbackHandled = false
         request = null
         showWorking(getString(R.string.svaga_signin_loading))
-        webView?.isVisible = false
         viewLifecycleOwner.lifecycleScope.launch {
             authManager.beginSignIn()
                 .onSuccess { req ->
                     request = req
                     statusView?.text = getString(R.string.svaga_signin_hint)
-                    webView?.isVisible = true
+                    webContainer?.isVisible = true
                     webView?.loadUrl(req.authorizeUrl)
                 }
-                .onFailure { showError(it.message ?: getString(R.string.connection_error)) }
+                .onFailure { showError(it.message ?: getString(R.string.connection_error)) { startSignIn() } }
         }
     }
 
@@ -166,45 +223,195 @@ class SvagaAuthDialog : DialogFragment() {
         webView?.stopLoading()
         when (callback) {
             is SvagaOAuth.Callback.Code -> exchange(callback.code, req.redirectUri)
-            is SvagaOAuth.Callback.Denied -> showError(callback.description ?: getString(R.string.svaga_signin_denied))
-            SvagaOAuth.Callback.StateMismatch -> showError(getString(R.string.svaga_signin_state_mismatch))
-            SvagaOAuth.Callback.Incomplete -> showError(getString(R.string.svaga_signin_state_mismatch))
+            is SvagaOAuth.Callback.Denied -> showError(callback.description ?: getString(R.string.svaga_signin_denied)) { startSignIn() }
+            SvagaOAuth.Callback.StateMismatch,
+            SvagaOAuth.Callback.Incomplete -> showError(getString(R.string.svaga_signin_state_mismatch)) { startSignIn() }
         }
         return true
     }
 
     private fun exchange(code: String, redirectUri: String) {
-        webView?.isVisible = false
+        webContainer?.isVisible = false
         showWorking(getString(R.string.svaga_signin_exchanging))
         viewLifecycleOwner.lifecycleScope.launch {
             authManager.completeOAuthCode(code, redirectUri)
                 .onSuccess { account ->
-                    val message = if (account.telegramLinked) {
-                        getString(R.string.svaga_signin_success, account.twitchLogin)
+                    request = null
+                    if (account.telegramLinked) {
+                        toast(getString(R.string.svaga_signin_success, account.twitchLogin))
+                        dismissAllowingStateLoss()
                     } else {
-                        getString(R.string.svaga_signin_success_no_tg, account.twitchLogin)
+                        showTelegramOffer(account)
                     }
-                    context?.let { Toast.makeText(it, message, Toast.LENGTH_LONG).show() }
-                    dismissAllowingStateLoss()
                 }
-                .onFailure { showError(it.message ?: getString(R.string.connection_error)) }
+                .onFailure { showError(it.message ?: getString(R.string.connection_error)) { startSignIn() } }
         }
     }
+
+    private fun showTelegramOffer(account: SvagaViewerAccount) {
+        webView?.loadUrl("about:blank")
+        webContainer?.isVisible = false
+        titleView?.text = getString(R.string.svaga_tg_title)
+        statusView?.text = getString(R.string.svaga_tg_offer, account.twitchLogin)
+        progress?.isVisible = false
+        showActions(
+            primary = getString(R.string.svaga_tg_link_action) to {
+                linkMode = true
+                startTelegramLink()
+            },
+            secondary = getString(R.string.svaga_tg_later) to {
+                toast(getString(R.string.svaga_signin_success_no_tg, account.twitchLogin))
+                dismissAllowingStateLoss()
+            },
+        )
+    }
+
+    // endregion
+
+    // region Telegram linking
+
+    private fun startTelegramLink() {
+        titleView?.text = getString(R.string.svaga_tg_title)
+        if (authManager.currentToken == null) {
+            // The banner is shown only while connected; if the token died meanwhile, sign in first.
+            linkMode = false
+            startSignIn()
+            return
+        }
+        request = null
+        waitingForTelegram = false
+        showWorking(getString(R.string.svaga_tg_loading))
+        viewLifecycleOwner.lifecycleScope.launch {
+            authManager.beginSignIn()
+                .onSuccess { req ->
+                    statusView?.text = getString(R.string.svaga_tg_hint)
+                    webContainer?.isVisible = true
+                    // request stays null: the site exchanges this code and shows its Telegram step.
+                    webView?.loadUrl(req.authorizeUrl)
+                }
+                .onFailure { showError(it.message ?: getString(R.string.connection_error)) { startTelegramLink() } }
+        }
+    }
+
+    private fun onTelegramLeftToBot() {
+        waitingForTelegram = true
+        statusView?.text = getString(R.string.svaga_tg_waiting)
+        showActions(
+            primary = getString(R.string.svaga_tg_check) to { checkTelegramLinked(reportNotYet = true) },
+            secondary = null,
+        )
+        pollJob?.cancel()
+        pollJob = viewLifecycleOwner.lifecycleScope.launch {
+            repeat(POLL_ATTEMPTS) {
+                delay(POLL_INTERVAL_MS)
+                if (authManager.refreshAccount()?.telegramLinked == true) return@launch
+            }
+        }
+    }
+
+    private fun checkTelegramLinked(reportNotYet: Boolean = false) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            val account = authManager.refreshAccount()
+            if (account?.telegramLinked != true && reportNotYet) {
+                toast(getString(R.string.svaga_tg_not_yet))
+            }
+        }
+    }
+
+    private fun onTelegramLinked() {
+        if (linkedHandled) return
+        linkedHandled = true
+        pollJob?.cancel()
+        toast(getString(R.string.svaga_tg_linked_toast))
+        dismissAllowingStateLoss()
+    }
+
+    private fun openTelegram(url: String): Boolean {
+        val uri = url.toUri()
+        val candidates = buildList {
+            SvagaTelegramLinks.toTgScheme(url)?.let { add(it.toUri()) }
+            add(uri)
+        }
+        for (target in candidates) {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, target))
+                return true
+            } catch (_: ActivityNotFoundException) {
+            } catch (_: SecurityException) {
+            }
+        }
+        toast(getString(R.string.svaga_tg_open_failed))
+        return false
+    }
+
+    // endregion
+
+    // region UI state
 
     private fun showWorking(text: String) {
         statusView?.text = text
         progress?.isVisible = true
-        retryButton?.isVisible = false
+        actionRow?.isVisible = false
     }
 
-    private fun showError(text: String) {
+    private fun showError(text: String, retry: () -> Unit) {
         statusView?.text = text
         progress?.isVisible = false
-        webView?.isVisible = false
-        retryButton?.isVisible = true
+        webContainer?.isVisible = false
+        showActions(primary = getString(R.string.svaga_signin_retry) to retry, secondary = null)
     }
 
-    private inner class SignInClient : WebViewClient() {
+    private fun showActions(primary: Pair<String, () -> Unit>, secondary: Pair<String, () -> Unit>?) {
+        primaryButton?.apply {
+            text = primary.first
+            setOnClickListener { primary.second() }
+        }
+        secondaryButton?.apply {
+            isVisible = secondary != null
+            text = secondary?.first
+            setOnClickListener { secondary?.second?.invoke() }
+        }
+        actionRow?.isVisible = true
+    }
+
+    private fun toast(text: String) {
+        context?.let { Toast.makeText(it, text, Toast.LENGTH_LONG).show() }
+    }
+
+    // endregion
+
+    // region WebView
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun configure(view: WebView) {
+        view.settings.javaScriptEnabled = true
+        view.settings.domStorageEnabled = true
+        // The site opens the Telegram bot (or Telegram Login) with window.open after a request.
+        view.settings.javaScriptCanOpenWindowsAutomatically = true
+        view.settings.setSupportMultipleWindows(true)
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(view, true)
+        applyDarkMode(view)
+    }
+
+    /** Handles links that must leave the WebView; returns true when [url] was handled. */
+    private fun routeExternal(url: String): Boolean {
+        if (SvagaTelegramLinks.isTelegramChatLink(url)) {
+            if (openTelegram(url) && linkMode) onTelegramLeftToBot()
+            return true
+        }
+        val scheme = url.toUri().scheme?.lowercase().orEmpty()
+        if (scheme != "http" && scheme != "https") {
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+            } catch (_: Exception) {
+            }
+            return true
+        }
+        return false
+    }
+
+    private inner class MainClient : WebViewClient() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
             route(request.url.toString())
 
@@ -220,18 +427,63 @@ class SvagaAuthDialog : DialogFragment() {
             if (!callbackHandled) progress?.isVisible = false
         }
 
-        private fun route(url: String): Boolean {
-            if (handleRedirect(url)) return true
-            val scheme = url.toUri().scheme?.lowercase().orEmpty()
-            if (scheme != "http" && scheme != "https") {
-                try {
-                    startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
-                } catch (_: Exception) {
-                }
-                return true
-            }
-            return false
+        override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
+            // The site routes to /viewer/settings once Telegram is linked (client-side navigation).
+            if (linkMode && SvagaTelegramLinks.isViewerSettingsPage(url)) checkTelegramLinked()
         }
+
+        private fun route(url: String): Boolean = handleRedirect(url) || routeExternal(url)
+    }
+
+    private inner class PopupChromeClient : WebChromeClient() {
+        override fun onCreateWindow(view: WebView, isDialog: Boolean, isUserGesture: Boolean, resultMsg: Message): Boolean {
+            val container = webContainer ?: return false
+            popupView?.let { closePopup(it) }
+            val popup = WebView(view.context).apply {
+                configure(this)
+                webViewClient = PopupClient()
+                webChromeClient = this@PopupChromeClient
+            }
+            container.addView(popup, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            popupView = popup
+            val transport = resultMsg.obj as? WebView.WebViewTransport ?: return false
+            transport.webView = popup
+            resultMsg.sendToTarget()
+            return true
+        }
+
+        override fun onCloseWindow(window: WebView) {
+            closePopup(window)
+        }
+    }
+
+    /** A window the site opened: Telegram Login stays here, a bot link goes to the Telegram app. */
+    private inner class PopupClient : WebViewClient() {
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+            route(view, request.url.toString())
+
+        @Deprecated("Called on API < 24")
+        override fun shouldOverrideUrlLoading(view: WebView, url: String): Boolean = route(view, url)
+
+        override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
+            if (SvagaTelegramLinks.isTelegramChatLink(url)) {
+                view.stopLoading()
+                route(view, url)
+            }
+        }
+
+        private fun route(view: WebView, url: String): Boolean {
+            val wasChatLink = SvagaTelegramLinks.isTelegramChatLink(url)
+            val handled = routeExternal(url)
+            if (handled && wasChatLink) view.post { closePopup(view) }
+            return handled
+        }
+    }
+
+    private fun closePopup(popup: WebView) {
+        if (popupView === popup) popupView = null
+        (popup.parent as? ViewGroup)?.removeView(popup)
+        popup.destroy()
     }
 
     private fun applyDarkMode(view: WebView) {
@@ -249,12 +501,20 @@ class SvagaAuthDialog : DialogFragment() {
         }
     }
 
+    // endregion
+
     override fun onDestroyView() {
+        pollJob?.cancel()
+        popupView?.let { closePopup(it) }
         webView?.destroy()
         webView = null
+        webContainer = null
         progress = null
         statusView = null
-        retryButton = null
+        titleView = null
+        actionRow = null
+        primaryButton = null
+        secondaryButton = null
         super.onDestroyView()
     }
 
@@ -263,5 +523,24 @@ class SvagaAuthDialog : DialogFragment() {
 
     companion object {
         const val TAG = "SvagaAuthDialog"
+
+        private const val ARG_MODE = "mode"
+        private const val MODE_LINK_TELEGRAM = "link_telegram"
+        private const val STATE_LINK_MODE = "link_mode"
+
+        /** About three minutes of /viewer/me checks after the viewer left for the bot. */
+        private const val POLL_ATTEMPTS = 36
+        private const val POLL_INTERVAL_MS = 5_000L
+
+        fun signIn(): SvagaAuthDialog = SvagaAuthDialog()
+
+        fun linkTelegram(): SvagaAuthDialog = SvagaAuthDialog().apply {
+            arguments = Bundle().apply { putString(ARG_MODE, MODE_LINK_TELEGRAM) }
+        }
+
+        /** Shows [dialog] unless a Svaga+ sheet is already open in [manager]. */
+        fun showOnce(manager: FragmentManager, dialog: SvagaAuthDialog = signIn()) {
+            if (manager.findFragmentByTag(TAG) == null) dialog.show(manager, TAG)
+        }
     }
 }

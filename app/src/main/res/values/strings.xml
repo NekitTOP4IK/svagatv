@@ -1020,6 +1020,20 @@
     <string name="svaga_reconnect_action" tools:ignore="MissingTranslation">Reconnect</string>
     <string name="svaga_account_reconnect_summary" tools:ignore="MissingTranslation">Session expired. Tap to reconnect</string>
     <string name="svaga_advanced_category" tools:ignore="MissingTranslation">Advanced</string>
+    <string name="svaga_tg_title" tools:ignore="MissingTranslation">Link Telegram</string>
+    <string name="svaga_tg_offer" tools:ignore="MissingTranslation">Connected as @%1$s. Link Telegram so Svaga+ can see your subscriptions and apply your nickname style.</string>
+    <string name="svaga_tg_link_action" tools:ignore="MissingTranslation">Link Telegram</string>
+    <string name="svaga_tg_later" tools:ignore="MissingTranslation">Later</string>
+    <string name="svaga_tg_loading" tools:ignore="MissingTranslation">Opening the Svaga+ page…</string>
+    <string name="svaga_tg_hint" tools:ignore="MissingTranslation">Tap “Link Telegram” on the page. This closes by itself once Telegram is linked.</string>
+    <string name="svaga_tg_waiting" tools:ignore="MissingTranslation">Confirm in Telegram: press Start in the bot, then come back here.</string>
+    <string name="svaga_tg_check" tools:ignore="MissingTranslation">I have linked it</string>
+    <string name="svaga_tg_not_yet" tools:ignore="MissingTranslation">Telegram is not linked yet</string>
+    <string name="svaga_tg_linked_toast" tools:ignore="MissingTranslation">Svaga+: Telegram linked</string>
+    <string name="svaga_tg_open_failed" tools:ignore="MissingTranslation">Could not open Telegram. Is it installed?</string>
+    <string name="svaga_tg_banner_title" tools:ignore="MissingTranslation">Telegram is not linked</string>
+    <string name="svaga_tg_banner_summary" tools:ignore="MissingTranslation">Without it Svaga+ cannot see your subscriptions or apply your nickname style</string>
+    <string name="svaga_tg_banner_action" tools:ignore="MissingTranslation">Link</string>
     <string name="svaga_swagometer_format" tools:ignore="MissingTranslation">Свагометр: %1$s · Соц. рейтинг: %2$d</string>
     <string name="svaga_set_alias" tools:ignore="MissingTranslation">Set custom nickname (Alias)</string>
     <string name="svaga_alias_hint" tools:ignore="MissingTranslation">Custom nickname for %1$s (leave empty to reset)</string>

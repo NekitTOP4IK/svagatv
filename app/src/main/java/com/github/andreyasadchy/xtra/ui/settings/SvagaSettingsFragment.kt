@@ -25,6 +25,7 @@ import com.github.andreyasadchy.xtra.svagaplus.SvagaAuthDialog
 import com.github.andreyasadchy.xtra.svagaplus.SvagaAuthManager
 import com.github.andreyasadchy.xtra.svagaplus.SvagaBackendSwitcher
 import com.github.andreyasadchy.xtra.svagaplus.SvagaPlusApi
+import com.github.andreyasadchy.xtra.svagaplus.SvagaWebSession
 import com.github.andreyasadchy.xtra.util.getAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
@@ -47,9 +48,12 @@ class SvagaSettingsFragment : MaterialPreferenceFragment() {
         setPreferencesFromResource(R.xml.svaga_preferences, rootKey)
 
         findPreference<Preference>("svaga_account_status")?.setOnPreferenceClickListener {
-            if (childFragmentManager.findFragmentByTag(SvagaAuthDialog.TAG) == null) {
-                SvagaAuthDialog().show(childFragmentManager, SvagaAuthDialog.TAG)
-            }
+            SvagaAuthDialog.showOnce(childFragmentManager)
+            true
+        }
+
+        findPreference<Preference>("svaga_tg_banner")?.setOnPreferenceClickListener {
+            SvagaAuthDialog.showOnce(childFragmentManager, SvagaAuthDialog.linkTelegram())
             true
         }
 
@@ -59,6 +63,8 @@ class SvagaSettingsFragment : MaterialPreferenceFragment() {
         }
 
         findPreference<Preference>("svaga_account_logout")?.setOnPreferenceClickListener {
+            // The site keeps its own viewer token in localStorage after Telegram linking.
+            SvagaWebSession.clearSiteData(authManager.getViewerConnectUrl())
             authManager.logout()
             Toast.makeText(requireContext(), "Свага+: выполнен выход", Toast.LENGTH_SHORT).show()
             true
@@ -91,6 +97,11 @@ class SvagaSettingsFragment : MaterialPreferenceFragment() {
     override fun onResume() {
         super.onResume()
         findPreference<EditTextPreference>(SvagaPlusApi.PREF_SVAGA_BACKEND_URL)?.text = backendSwitcher.currentUrl
+        // Telegram may have been linked on the site or in the extension meanwhile.
+        val account = authManager.account.value
+        if (account != null && !account.telegramLinked) {
+            lifecycleScope.launch { authManager.refreshAccount() }
+        }
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -106,6 +117,8 @@ class SvagaSettingsFragment : MaterialPreferenceFragment() {
                 authManager.account.collectLatest { account ->
                     val statusPref = findPreference<Preference>("svaga_account_status")
                     val logoutPref = findPreference<Preference>("svaga_account_logout")
+                    findPreference<Preference>("svaga_tg_banner")?.isVisible =
+                        account != null && account.twitchLogin.isNotBlank() && !account.telegramLinked
                     if (account != null && account.twitchLogin.isNotBlank()) {
                         val tgLabel = getString(
                             if (account.telegramLinked) R.string.svaga_tg_linked_yes else R.string.svaga_tg_linked_no

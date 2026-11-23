@@ -7,6 +7,14 @@
         app:iconSpaceReserved="false">
 
         <Preference
+            android:key="svaga_tg_banner"
+            android:layout="@layout/preference_svaga_tg_banner"
+            android:summary="@string/svaga_tg_banner_summary"
+            android:title="@string/svaga_tg_banner_title"
+            app:iconSpaceReserved="false"
+            app:isPreferenceVisible="false" />
+
+        <Preference
             android:key="svaga_account_status"
             android:summary="@string/svaga_account_disconnected_summary"
             android:title="@string/svaga_account_connect"

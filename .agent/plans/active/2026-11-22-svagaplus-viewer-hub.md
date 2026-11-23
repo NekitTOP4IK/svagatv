@@ -252,8 +252,25 @@ Human QA required for step 1 (native sign-in):
 - [ ] Dev menu "Corrupt token" + "Check token": next app start shows
       "Svaga+ session expired · Reconnect"; Settings → Svaga+ says it too
 - [ ] Vote in a user card while signed out opens the same sheet
-- [ ] Not linked to Telegram: success toast asks to link Telegram
+- [ ] Not linked to Telegram: the sheet offers Telegram linking (step 2)
 - [ ] Android TV: no snackbar; sign-in reachable from Settings → Svaga+
+
+Human QA required for step 2 (Telegram linking):
+
+- [ ] Sign in with a Twitch account that has no Telegram link: the sheet
+      switches to "Link Telegram" / "Later" instead of closing
+- [ ] "Link Telegram": the site opens already past its Twitch step (no extra
+      "Войти через Twitch" tap) and shows its Telegram step
+- [ ] Bot path: Telegram app opens the bot with `start=link_…`; press Start,
+      return: the sheet closes with "Telegram linked"; badge/style data loads
+- [ ] Telegram Login path (if the site has a login client id): popup opens
+      inside the sheet, back closes the popup, success closes the sheet
+- [ ] Telegram not installed: "Could not open Telegram" or the t.me page
+- [ ] Return without finishing: "I have linked it" says "not linked yet"
+- [ ] Settings -> Svaga+: red "Telegram is not linked" banner while connected
+      and not linked; gone after linking (also after linking on the website)
+- [ ] Sign out, then link again: the site does not reuse the old site token
+- [ ] Dark and light app themes: banner and site page readable
 
 Human QA required for step 0b (dev tools):
 
@@ -337,6 +354,22 @@ Human QA completed:
   (8 new in `SvagaOAuthTest`). `assembleRelease` not re-run for this step.
   Human QA not done. Telegram linking stays for step 2; until then a
   not-linked account gets a toast only.
+- 2026-11-23: Work now goes to a local integration branch `dev` (from
+  `feat/svaga-signin`); the feature branches stay as history. Step 2
+  implemented on `dev`. After a sign-in without Telegram the sheet offers
+  "Link Telegram" / "Later". Link mode loads the same server-built authorize
+  link but does not catch the redirect, so the site exchanges the code and
+  shows its Telegram step at once. The sheet supports `window.open` popups
+  (Telegram Login stays inside, `t.me`/`tg:` links go to the Telegram app as
+  `tg://resolve?domain=…&start=…`, falling back to https). It closes when the
+  app's own `/viewer/me` reports Telegram linked: checked on the site's
+  client-side route to `/viewer/settings`, on return from Telegram, every 5 s
+  for 3 minutes after the bot opened (stays under the 200/h default limit),
+  and with an "I have linked it" button. Settings -> Svaga+ shows a red
+  "Telegram is not linked" banner and refreshes the account on resume. Sign
+  out clears the backend origin's WebView localStorage (the site's own
+  token). Checks: `assembleDebug`, `lintDebug` (0 errors), 35 Svaga+ unit
+  tests (5 new in `SvagaTelegramLinksTest`). Human QA not done.
 
 ## Decisions
 
