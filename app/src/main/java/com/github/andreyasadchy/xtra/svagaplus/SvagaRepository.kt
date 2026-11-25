@@ -20,6 +20,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.github.andreyasadchy.xtra.devtools.DebugSection
 import kotlin.random.Random
 
 /**
@@ -81,6 +82,36 @@ class SvagaRepository @Inject constructor(
                 _visualUpdates.tryEmit(null)
             }
         }
+    }
+
+    /** Read-only state for the debug-only player panel. */
+    fun debugSections(): List<DebugSection> {
+        val active = activeChannel
+        val state = active?.let { channels[it] }
+        val account = authManager.account.value
+        val data = DebugSection(
+            "Свага+: данные",
+            listOf(
+                "Бэкенд" to api.getBackendUrl(),
+                "Аккаунт" to (account?.twitchLogin?.let { "@$it" } ?: "не подключён"),
+                "Telegram" to DebugSection.yesNo(account?.telegramLinked),
+                "Активный канал" to (active ?: "—"),
+                "Каналов в памяти" to channels.size.toString(),
+                "Режим" to (state?.mode?.name ?: "—"),
+                "rev / globalRev" to (state?.let { "${it.rev} / ${it.globalRev}" } ?: "—"),
+                "ETag" to (state?.etag ?: "—"),
+                "Бейджи канала" to (state?.badges?.size?.toString() ?: "—"),
+                "Пресеты шрифтов" to (state?.fontPresets?.size?.toString() ?: "—"),
+                "Профили зрителей" to (state?.viewers?.size?.toString() ?: "—"),
+                "Без профиля (кэш)" to (state?.queriedEmptyViewers?.size?.toString() ?: "—"),
+                "Снапшот грузится" to DebugSection.yesNo(state?.loadingSnapshotJob?.isActive),
+                "Кэш карточек бейджей" to badgeCardCache.size().toString(),
+                "Кэш соцрейтинга" to socialRatingCache.size.toString(),
+                "Бейджи / стили / рейтинг" to listOf(isBadgesEnabled(), isStylesEnabled(), isSocialRatingEnabled())
+                    .joinToString(" / ") { if (it) "вкл" else "выкл" },
+            ),
+        )
+        return listOf(data, DebugSection("Свага+: сокет", socketClient.debugRows()))
     }
 
     fun isBadgesEnabled(): Boolean =

@@ -45,6 +45,7 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.github.andreyasadchy.xtra.ui.stats.StatsRepository
 import com.github.andreyasadchy.xtra.R
+import com.github.andreyasadchy.xtra.ui.player.debug.PlayerDebugStats
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -161,7 +162,7 @@ class PlaybackService : MediaSessionService() {
                 setHandleAudioBecomingNoisy(prefs().getBoolean(C.PLAYER_HANDLE_AUDIO_BECOMING_NOISY, true))
                 setSeekBackIncrementMs(prefs().getString(C.PLAYER_REWIND, "10000")?.toLongOrNull() ?: 10000)
                 setSeekForwardIncrementMs(prefs().getString(C.PLAYER_FORWARD, "10000")?.toLongOrNull() ?: 10000)
-            }.build()
+            }.build().also(PlayerDebugStats::attach)
         })
         castBridge = bridge
         val player = bridge.player

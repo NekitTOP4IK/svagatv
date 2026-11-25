@@ -73,6 +73,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.common.Player
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.TimeBar
 import androidx.navigation.fragment.findNavController
@@ -80,6 +81,8 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import com.github.andreyasadchy.xtra.R
+import com.github.andreyasadchy.xtra.ui.player.debug.PlayerDebugPanel
+import com.github.andreyasadchy.xtra.devtools.DebugSection
 import com.github.andreyasadchy.xtra.databinding.DialogClipCreatedBinding
 import com.github.andreyasadchy.xtra.databinding.DialogClipOptionsBinding
 import com.github.andreyasadchy.xtra.databinding.FragmentPlayerBinding
@@ -339,6 +342,8 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     open fun setSubtitlesButton() {}
     open fun toggleSubtitles(enabled: Boolean) {}
     open fun showPlaylistTags(mediaPlaylist: Boolean) {}
+    /** The fragment's player for the debug panel (MediaController or ExoPlayer). */
+    open fun debugPlayer(): Player? = null
     open fun changeQuality(selectedQuality: VideoQuality?) {}
     open fun isRemotePlayback(): Boolean = false
     /** Returns false while the tap waits in PiP for this screen's start, so the task stays visible. */
@@ -4449,7 +4454,63 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         }
     }
 
+    private var debugPanel: PlayerDebugPanel? = null
+
+    /** Debug builds only: floating diagnostics over the player. */
+    fun toggleDebugPanel() {
+        debugPanel?.let {
+            it.dismiss()
+            debugPanel = null
+            return
+        }
+        val b = _binding ?: return
+        debugPanel = PlayerDebugPanel(b.playerBackground, b.aspectRatioFrameLayout, object : PlayerDebugPanel.Source {
+            override fun player(): Player? = debugPlayer()
+            override fun isSeekableVideo(): Boolean = videoType == VIDEO || videoType == CLIP || videoType == OFFLINE_VIDEO
+            override fun chatSections(): List<DebugSection> = chatFragment?.debugSections().orEmpty()
+            override fun reconnectChat() {
+                chatFragment?.reconnect()
+            }
+            override fun displayRows(): List<Pair<String, String>> = debugDisplayRows()
+        }).also { panel ->
+            panel.onClosed = { debugPanel = null }
+            panel.show()
+        }
+    }
+
+    private fun debugDisplayRows(): List<Pair<String, String>> {
+        val b = _binding ?: return emptyList()
+        val frame = b.aspectRatioFrameLayout
+        val area = b.playerLayout
+        val video = debugPlayer()?.videoSize
+        val mode = when (frame.resizeMode) {
+            AspectRatioFrameLayout.RESIZE_MODE_FIT -> "FIT"
+            AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> "ZOOM (Fill)"
+            AspectRatioFrameLayout.RESIZE_MODE_FILL -> "FILL (Stretch)"
+            AspectRatioFrameLayout.RESIZE_MODE_FIXED_WIDTH -> "FIXED_WIDTH"
+            AspectRatioFrameLayout.RESIZE_MODE_FIXED_HEIGHT -> "FIXED_HEIGHT"
+            else -> frame.resizeMode.toString()
+        }
+        val shownWidth = frame.width * frame.scaleX
+        val ratio = if (video != null && video.width > 0 && shownWidth > 0f) {
+            "1 px видео = %.2f px экрана".format(java.util.Locale.US, shownWidth / video.width)
+        } else {
+            "—"
+        }
+        return listOf(
+            "Область плеера" to "${area.width}×${area.height}",
+            "Кадр (view)" to "${frame.width}×${frame.height}",
+            "Масштаб / сдвиг" to "×%.2f · %.0f, %.0f".format(java.util.Locale.US, frame.scaleX, frame.translationX, frame.translationY),
+            "Режим" to mode,
+            "Видео" to (video?.let { "${it.width}×${it.height}" } ?: "—"),
+            "Плотность" to ratio,
+            "Частота экрана" to (b.root.display?.refreshRate?.let { "%.0f Гц".format(java.util.Locale.US, it) } ?: "—"),
+        )
+    }
+
     override fun onDestroyView() {
+        debugPanel?.dismiss()
+        debugPanel = null
         presentationPreferenceListener?.let { context?.prefs()?.unregisterOnSharedPreferenceChangeListener(it) }
         presentationPreferenceListener = null
         // The attached-window listener removes itself before Fragment destroys the view.

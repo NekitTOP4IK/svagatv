@@ -983,6 +983,8 @@ class Media3Fragment : PlayerFragment() {
         }
     }
 
+    override fun debugPlayer(): Player? = player
+
     override fun showPlaylistTags(mediaPlaylist: Boolean) {
         player?.sendCustomCommand(
             SessionCommand(

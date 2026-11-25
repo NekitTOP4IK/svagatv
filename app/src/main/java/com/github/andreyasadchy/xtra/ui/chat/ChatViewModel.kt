@@ -11,6 +11,7 @@ import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.andreyasadchy.xtra.R
+import com.github.andreyasadchy.xtra.devtools.DebugSection
 import com.github.andreyasadchy.xtra.model.chat.Badge
 import com.github.andreyasadchy.xtra.model.chat.ChannelPointReward
 import com.github.andreyasadchy.xtra.model.chat.ChatMessage
@@ -137,6 +138,7 @@ class ChatViewModel : ViewModel {
     private val allEmotes = mutableListOf<String>()
     private var started = false
     var autoReconnect = true
+    internal val debugTracker = ChatDebugTracker()
 
     private var chatReplayManager: ChatReplayManager? = null
     private var chatReplayManagerLocal: ChatReplayManagerLocal? = null
@@ -761,6 +763,7 @@ class ChatViewModel : ViewModel {
     fun startLiveChat(channelId: String?, channelLogin: String) {
         stopLiveChat()
         started = true
+        debugTracker.start(channelId, channelLogin)
         val gqlHeaders = TwitchApiHelper.getGQLHeaders(applicationContext, true)
         val helixHeaders = TwitchApiHelper.getHelixHeaders(applicationContext)
         val networkLibrary = applicationContext.prefs().getString(C.NETWORK_LIBRARY, "OkHttp")
@@ -931,6 +934,50 @@ class ChatViewModel : ViewModel {
         return chatReadJob?.isActive
     }
 
+    /** Read-only state for the debug-only player panel. Main thread. */
+    fun debugSections(): List<DebugSection> {
+        val tracker = debugTracker
+        val transport = when {
+            eventSub != null -> "EventSub"
+            chatReadWebSocket != null -> "IRC через WebSocket"
+            chatReadIRC != null -> "IRC (TCP)"
+            chatReplayManager != null || chatReplayManagerLocal != null -> "повтор чата (VoD)"
+            else -> "нет"
+        }
+        val connection = DebugSection(
+            "Чат: подключение",
+            listOf(
+                "Канал" to listOfNotNull(tracker.channelLogin, tracker.channelId?.let { "id $it" }).joinToString(" · ").ifEmpty { "—" },
+                "Транспорт" to transport,
+                "Задача чтения" to DebugSection.yesNo(chatReadJob?.isActive),
+                "Чтение" to tracker.read.describe(chatReadWebSocket != null || chatReadIRC != null || eventSub != null),
+                "Запись" to tracker.write.describe(chatWriteWebSocket != null || chatWriteIRC != null),
+                "PubSub (Hermes)" to tracker.pubSub.describe(hermesWebSocket != null),
+                "7TV EventAPI" to if (stvEventApiJob?.isActive == true) "активен" else "нет",
+                "Автопереподключение" to DebugSection.yesNo(autoReconnect),
+                "Сообщений в ленте" to chatMessages.size.toString(),
+                "Старт" to DebugSection.age(tracker.startedAt),
+            ),
+        )
+        val room = DebugSection(
+            "Комната (ROOMSTATE, ${DebugSection.age(tracker.roomStateAt)})",
+            ChatDebugTracker.describeRoomState(tracker.lastRoomState),
+        )
+        val assets = DebugSection(
+            "Бейджи и эмоуты",
+            listOf(
+                "Twitch: глобальные бейджи" to synchronized(globalBadges) { globalBadges.size }.toString(),
+                "Twitch: бейджи канала" to synchronized(channelBadges) { channelBadges.size }.toString(),
+                "Cheer-эмоуты" to cheerEmotes.size.toString(),
+                "Сторонние эмоуты" to thirdPartyEmotes.size.toString(),
+                "Эмоуты пользователя" to userEmotes.size.toString(),
+                "7TV: бейджи / пейнты" to "${stvBadges.size} / ${namePaints.size}",
+                "7TV: пользователи" to stvUsers.size.toString(),
+            ),
+        )
+        return listOf(connection, room, assets) + (svagaRepository?.debugSections().orEmpty())
+    }
+
     fun disconnect() {
         stopLiveChat()
         raid.reset()
@@ -955,6 +1002,7 @@ class ChatViewModel : ViewModel {
         private val channelId: String?,
     ) : ChatReadWebSocket.Listener {
         override suspend fun onConnect() {
+            debugTracker.read.connected()
             onMessage(ChatMessage(systemMsg = ContextCompat.getString(applicationContext, R.string.chat_join).format(channelLogin)))
         }
 
@@ -1016,10 +1064,11 @@ class ChatViewModel : ViewModel {
         }
 
         override suspend fun onRoomState(message: String) {
-            roomState.value = ChatUtils.parseRoomState(message)
+            roomState.value = debugTracker.roomState(ChatUtils.parseRoomState(message))
         }
 
         override suspend fun onDisconnect(message: String, fullMsg: String?) {
+            debugTracker.read.disconnected(message)
             onMessage(ChatMessage(
                 systemMsg = ContextCompat.getString(applicationContext, R.string.chat_disconnect).format(channelLogin, message),
                 fullMsg = fullMsg
@@ -1032,6 +1081,7 @@ class ChatViewModel : ViewModel {
         private val showWebSocketDebugInfo: Boolean,
     ) : ChatReadWebSocket.Listener {
         override suspend fun onConnect() {
+            debugTracker.write.connected()
             if (showWebSocketDebugInfo) {
                 onMessage(ChatMessage(systemMsg = ContextCompat.getString(applicationContext, R.string.websocket_connected).format("Chat write socket")))
             }
@@ -1058,6 +1108,7 @@ class ChatViewModel : ViewModel {
         }
 
         override suspend fun onDisconnect(message: String, fullMsg: String?) {
+            debugTracker.write.disconnected(message)
             if (showWebSocketDebugInfo) {
                 onMessage(ChatMessage(
                     systemMsg = ContextCompat.getString(applicationContext, R.string.websocket_disconnected).format("Chat write socket", message),
@@ -1079,6 +1130,7 @@ class ChatViewModel : ViewModel {
         private val channelId: String?,
     ) : EventSubWebSocket.Listener {
         override suspend fun onConnect() {
+            debugTracker.read.connected()
             onMessage(ChatMessage(systemMsg = ContextCompat.getString(applicationContext, R.string.chat_join).format(channelLogin)))
         }
 
@@ -1123,10 +1175,11 @@ class ChatViewModel : ViewModel {
         }
 
         override suspend fun onRoomState(event: JSONObject, timestamp: String?) {
-            roomState.value = EventSubUtils.parseRoomState(event)
+            roomState.value = debugTracker.roomState(EventSubUtils.parseRoomState(event))
         }
 
         override suspend fun onDisconnect(message: String, fullMsg: String?) {
+            debugTracker.read.disconnected(message)
             onMessage(ChatMessage(
                 systemMsg = ContextCompat.getString(applicationContext, R.string.chat_disconnect).format(channelLogin, message),
                 fullMsg = fullMsg
@@ -1150,6 +1203,7 @@ class ChatViewModel : ViewModel {
         private val showWebSocketDebugInfo: Boolean,
     ) : HermesWebSocket.Listener {
         override suspend fun onConnect() {
+            debugTracker.pubSub.connected()
             if (showWebSocketDebugInfo) {
                 onMessage(ChatMessage(systemMsg = ContextCompat.getString(applicationContext, R.string.websocket_connected).format("PubSub")))
             }
@@ -1283,6 +1337,7 @@ class ChatViewModel : ViewModel {
         }
 
         override suspend fun onDisconnect(message: String, fullMsg: String?) {
+            debugTracker.pubSub.disconnected(message)
             if (showWebSocketDebugInfo) {
                 onMessage(ChatMessage(
                     systemMsg = ContextCompat.getString(applicationContext, R.string.websocket_disconnected).format("PubSub", message),

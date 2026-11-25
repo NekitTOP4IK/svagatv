@@ -9,6 +9,7 @@ import androidx.core.content.edit
 import androidx.core.view.isVisible
 import androidx.media3.common.Tracks
 import com.github.andreyasadchy.xtra.R
+import com.github.andreyasadchy.xtra.devtools.DevTools
 import com.github.andreyasadchy.xtra.databinding.LayoutPlayerMorePopupBinding
 import com.github.andreyasadchy.xtra.databinding.PlayerSettingsBinding
 import com.github.andreyasadchy.xtra.util.C
@@ -149,6 +150,10 @@ internal class PlayerMorePopupBinder(
                 menuReloadEmotes.visibility = View.VISIBLE
                 menuReloadEmotes.setOnClickListener { dismissThen(fragment::reloadEmotes) }
             }
+            if (DevTools.isAvailable) {
+                menuDebugPanel.visibility = View.VISIBLE
+                menuDebugPanel.setOnClickListener { dismissThen(fragment::toggleDebugPanel) }
+            }
             menuGestureGuide.visibility = View.VISIBLE
             menuGestureGuide.setOnClickListener { dismissThen { fragment.showGestureGuide() } }
         }
@@ -282,7 +287,7 @@ internal class PlayerMorePopupBinder(
             chatGroupHeader.isVisible =
                 listOf(menuChatBar, menuChatToggle, menuTranslateAll, menuReloadEmotes, menuChatDisconnect).any { it.isVisible }
             playbackGroupHeader.isVisible =
-                listOf(menuVolume, menuSubtitles, menuDisplayMode, menuMediaPlaylistTags, menuMultivariantPlaylistTags).any { it.isVisible }
+                listOf(menuVolume, menuSubtitles, menuDisplayMode, menuMediaPlaylistTags, menuMultivariantPlaylistTags, menuDebugPanel).any { it.isVisible }
             helpGroupHeader.isVisible = menuGestureGuide.isVisible
         }
     }
@@ -344,6 +349,7 @@ internal class PlayerMorePopupBinder(
             menuDisplayMode,
             menuMediaPlaylistTags,
             menuMultivariantPlaylistTags,
+            menuDebugPanel,
             menuGestureGuide,
         )
     }

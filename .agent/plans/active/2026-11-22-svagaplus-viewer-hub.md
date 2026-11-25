@@ -272,6 +272,19 @@ Human QA required for step 2 (Telegram linking):
 - [ ] Sign out, then link again: the site does not reuse the old site token
 - [ ] Dark and light app themes: banner and site page readable
 
+Human QA required for the player debug panel (debug build):
+
+- [ ] Live, VoD and clip: ⋮ -> "Отладка" opens the panel; values update;
+      decoder, FPS, buffer, live offset look plausible; quality switch updates
+- [ ] Frame outline and grid follow the picture with pinch zoom and Fill/Stretch
+- [ ] Frame step on a paused VoD moves one frame each way
+- [ ] Chat tab: transport and "подключён"; disconnect/reconnect chat changes it;
+      ROOMSTATE shows the channel's modes
+- [ ] Svaga+ tab: badges/profiles counts grow as chat runs; socket "подключён"
+- [ ] Drag, collapse, close; minimize/restore and close/reopen the player with
+      the panel open: no crash, no leftover overlay
+- [ ] Release build: no "Отладка" item
+
 Human QA required for step 0b (dev tools):
 
 - [ ] Upgrade a debug build that is already signed in to Svaga+ on prod: still
@@ -384,6 +397,24 @@ Human QA completed:
   button at the top-left of the main toolbar (Twitch sign-in with a
   placeholder avatar when signed out, plus Svaga+), a "see myself on this
   channel" button, and a redesigned channel rewards menu.
+
+- 2026-11-25: Player debug panel (debug builds only, "Отладка" in the
+  player ⋮ menu). `PlayerDebugStats` attaches an AnalyticsListener to the
+  service-side ExoPlayer where it is built (`PlaybackService` createLocal,
+  `ExoPlayerService`), so decoder names, dropped frames, bandwidth, segment
+  loads and errors are visible; `DevTools.isAvailable` keeps it off in
+  release. Tabs: Video (playback state, live offset, buffer, codec, decoder
+  hw/sw, stream vs render FPS, frame counters, audio, network, on-screen
+  frame size/zoom/resize mode/pixel density, device), Chat (transport,
+  read/write/PubSub link state via `ChatDebugTracker`, last ROOMSTATE with
+  meanings, Twitch/7TV badge and emote counts), Svaga+ (backend, account,
+  channel snapshot mode/rev/ETag, badges/fonts/viewer profiles, caches,
+  socket.io state). Tools: frame outline with size/zoom label, thirds grid
+  and centre cross (drawn inside the zoomed frame), frame step for VoD and
+  clips, chat reconnect, copy full report. Draggable, collapsible, refreshed
+  every 500 ms. Checks: `assembleDebug`, `lintDebug` (0 errors), new
+  `PlayerDebugFormattingTest` (5) and Svaga+ tests pass. Not yet exercised on
+  the phone (it was locked during the install).
 
 ## Decisions
 

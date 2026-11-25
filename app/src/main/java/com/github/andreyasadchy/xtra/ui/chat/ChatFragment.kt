@@ -41,6 +41,7 @@ import coil3.request.target
 import coil3.request.transformations
 import coil3.transform.CircleCropTransformation
 import com.github.andreyasadchy.xtra.R
+import com.github.andreyasadchy.xtra.devtools.DebugSection
 import com.github.andreyasadchy.xtra.databinding.FragmentChatBinding
 import com.github.andreyasadchy.xtra.model.chat.ChatMessage
 import com.github.andreyasadchy.xtra.model.chat.Emote
@@ -822,6 +823,9 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
             it.chatViewportFrame.firstChildOnly = pipMode
         }
     }
+
+    /** Debug-only player panel; empty until the view model exists. */
+    fun debugSections(): List<DebugSection> = if (isAdded) viewModel.debugSections() else emptyList()
 
     fun isActive(): Boolean? {
         return viewModel.isActive()

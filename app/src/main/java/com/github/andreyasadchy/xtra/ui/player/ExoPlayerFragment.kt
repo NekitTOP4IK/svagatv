@@ -740,6 +740,8 @@ class ExoPlayerFragment : PlayerFragment() {
         }
     }
 
+    override fun debugPlayer(): Player? = player
+
     override fun showPlaylistTags(mediaPlaylist: Boolean) {
         val tags = if (mediaPlaylist) {
             (player?.currentManifest as? HlsManifest)?.mediaPlaylist?.tags?.toTypedArray()

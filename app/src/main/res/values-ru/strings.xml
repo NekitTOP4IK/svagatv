@@ -477,6 +477,7 @@
     <string name="show_playlist_tags">Показать метки плейлиста</string>
     <string name="show_media_playlist_tags">Показать метки плейлиста медиа</string>
     <string name="show_multivariant_playlist_tags">Показать многовариантные метки плейлиста</string>
+    <string name="player_debug_panel">Отладка</string>
     <string name="use_gamepager">Вкладки на странице игр</string>
     <string name="disable_background_video">Не рисовать видео в фоновом режиме</string>
     <string name="use_background_audio_track">Играть только дорожку аудио в фоновом режиме</string>

@@ -68,6 +68,20 @@ class SvagaSocketClient @Inject constructor(
     @Volatile
     var listener: Listener? = null
 
+    /** Read-only state for the debug-only player panel. */
+    fun debugRows(): List<Pair<String, String>> = synchronized(lock) {
+        listOf(
+            "WebSocket" to if (webSocket != null) "открыт" else "закрыт",
+            "Socket.IO" to if (socketIoConnected) "подключён" else "не подключён",
+            "Комната (нужна)" to (desiredChannel ?: "—"),
+            "Комната (вошли)" to (joinedChannel ?: "—"),
+            "Неудачных попыток" to failedAttempts.toString(),
+            "Ждут ack" to pendingAcks.size.toString(),
+            "Переподключение" to if (reconnectJob?.isActive == true) "запланировано" else "нет",
+            "Ручное отключение" to if (manualDisconnect) "да" else "нет",
+        )
+    }
+
     fun joinChannel(channelLogin: String) {
         val normalized = channelLogin.trim().lowercase()
         if (!LOGIN_REGEX.matches(normalized)) return
