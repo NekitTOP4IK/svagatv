@@ -371,6 +371,20 @@ Human QA completed:
   token). Checks: `assembleDebug`, `lintDebug` (0 errors), 35 Svaga+ unit
   tests (5 new in `SvagaTelegramLinksTest`). Human QA not done.
 
+- 2026-11-25: First device install (Poco X6 Pro, Android 16, Wi-Fi adb).
+  Maintainer feedback, done: sign-in sheet reworked into a branded "Вход в
+  СВАГА+" panel ("Идёт авторизация, подожди пожалуйста") with a gradient
+  fake-progress bar (`SvagaFakeProgress`: ease-in to 82% over 2.6 s, then a
+  slow creep, quick run to 100% on success); the Twitch page stays hidden
+  behind it unless it waits for the viewer. Chat room-mode labels rewritten
+  ("Следящие 1д" was followers-only mode: now "Только фолловеры · от 1д").
+  Dev menu entry renamed "Dev tools", no summary. Queued (maintainer):
+  player debug panel (video stats and image-debug toggles; chat socket,
+  ROOMSTATE, Twitch/Svaga+ badges and Svaga+ socket state), an avatar
+  button at the top-left of the main toolbar (Twitch sign-in with a
+  placeholder avatar when signed out, plus Svaga+), a "see myself on this
+  channel" button, and a redesigned channel rewards menu.
+
 ## Decisions
 
 - Decision: use the same viewer OAuth flow as the extension, with only the

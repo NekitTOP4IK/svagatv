@@ -19,6 +19,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -26,6 +27,7 @@ import android.widget.Toast
 import androidx.core.content.res.use
 import androidx.core.net.toUri
 import androidx.core.view.isVisible
+import androidx.core.widget.TextViewCompat
 import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.FragmentManager
 import androidx.lifecycle.lifecycleScope
@@ -33,6 +35,7 @@ import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import com.github.andreyasadchy.xtra.R
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.color.MaterialColors
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -61,7 +64,11 @@ class SvagaAuthDialog : DialogFragment() {
 
     private var titleView: TextView? = null
     private var statusView: TextView? = null
-    private var progress: ProgressBar? = null
+    private var pageProgress: ProgressBar? = null
+    private var panel: LinearLayout? = null
+    private var panelTitle: TextView? = null
+    private var panelSubtitle: TextView? = null
+    private var fakeBar: SvagaProgressBar? = null
     private var actionRow: LinearLayout? = null
     private var primaryButton: MaterialButton? = null
     private var secondaryButton: MaterialButton? = null
@@ -143,9 +150,12 @@ class SvagaAuthDialog : DialogFragment() {
         val bar = ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = true
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(3f))
+            isVisible = false
         }
-        progress = bar
+        pageProgress = bar
         root.addView(bar)
+
+        root.addView(buildWorkingPanel(ctx))
 
         val web = FrameLayout(ctx).apply {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(520f))
@@ -161,6 +171,49 @@ class SvagaAuthDialog : DialogFragment() {
         webContainer = web
         root.addView(web)
         return root
+    }
+
+    /** Logo, headline, one line of text and the fake-progress bar, shown while the app works. */
+    private fun buildWorkingPanel(ctx: android.content.Context): View {
+        val column = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(24f), dp(8f), dp(24f), dp(36f))
+            isVisible = false
+        }
+        column.addView(
+            ImageView(ctx).apply {
+                setImageResource(R.mipmap.ic_launcher_round)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            },
+            LinearLayout.LayoutParams(dp(72f), dp(72f)),
+        )
+        val headline = TextView(ctx).apply {
+            gravity = Gravity.CENTER
+            TextViewCompat.setTextAppearance(this, com.google.android.material.R.style.TextAppearance_Material3_HeadlineSmall)
+        }
+        column.addView(headline, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(16f)
+        })
+        val subtitle = TextView(ctx).apply {
+            gravity = Gravity.CENTER
+            TextViewCompat.setTextAppearance(this, com.google.android.material.R.style.TextAppearance_Material3_BodyMedium)
+            setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant))
+        }
+        column.addView(subtitle, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(6f)
+        })
+        val fake = SvagaProgressBar(ctx)
+        column.addView(fake, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(8f)).apply {
+            topMargin = dp(28f)
+            marginStart = dp(16f)
+            marginEnd = dp(16f)
+        })
+        panel = column
+        panelTitle = headline
+        panelSubtitle = subtitle
+        fakeBar = fake
+        return column
     }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -198,16 +251,15 @@ class SvagaAuthDialog : DialogFragment() {
     // region sign-in
 
     private fun startSignIn() {
-        titleView?.text = getString(R.string.svaga_signin_title)
         callbackHandled = false
         request = null
-        showWorking(getString(R.string.svaga_signin_loading))
+        showWorking(getString(R.string.svaga_signin_title), getString(R.string.svaga_signin_wait), restart = true)
         viewLifecycleOwner.lifecycleScope.launch {
             authManager.beginSignIn()
                 .onSuccess { req ->
                     request = req
-                    statusView?.text = getString(R.string.svaga_signin_hint)
-                    webContainer?.isVisible = true
+                    // Stays behind the panel: a viewer who allowed Svaga+ before is sent straight
+                    // back and never sees Twitch. The page is revealed only if it waits for them.
                     webView?.loadUrl(req.authorizeUrl)
                 }
                 .onFailure { showError(it.message ?: getString(R.string.connection_error)) { startSignIn() } }
@@ -231,17 +283,18 @@ class SvagaAuthDialog : DialogFragment() {
     }
 
     private fun exchange(code: String, redirectUri: String) {
-        webContainer?.isVisible = false
-        showWorking(getString(R.string.svaga_signin_exchanging))
+        showWorking(getString(R.string.svaga_signin_title), getString(R.string.svaga_signin_wait), restart = false)
         viewLifecycleOwner.lifecycleScope.launch {
             authManager.completeOAuthCode(code, redirectUri)
                 .onSuccess { account ->
                     request = null
-                    if (account.telegramLinked) {
-                        toast(getString(R.string.svaga_signin_success, account.twitchLogin))
-                        dismissAllowingStateLoss()
-                    } else {
-                        showTelegramOffer(account)
+                    fakeBar?.finish {
+                        if (account.telegramLinked) {
+                            toast(getString(R.string.svaga_signin_success, account.twitchLogin))
+                            dismissAllowingStateLoss()
+                        } else {
+                            showTelegramOffer(account)
+                        }
                     }
                 }
                 .onFailure { showError(it.message ?: getString(R.string.connection_error)) { startSignIn() } }
@@ -250,10 +303,7 @@ class SvagaAuthDialog : DialogFragment() {
 
     private fun showTelegramOffer(account: SvagaViewerAccount) {
         webView?.loadUrl("about:blank")
-        webContainer?.isVisible = false
-        titleView?.text = getString(R.string.svaga_tg_title)
-        statusView?.text = getString(R.string.svaga_tg_offer, account.twitchLogin)
-        progress?.isVisible = false
+        showMessage(getString(R.string.svaga_tg_title), getString(R.string.svaga_tg_offer, account.twitchLogin))
         showActions(
             primary = getString(R.string.svaga_tg_link_action) to {
                 linkMode = true
@@ -271,7 +321,6 @@ class SvagaAuthDialog : DialogFragment() {
     // region Telegram linking
 
     private fun startTelegramLink() {
-        titleView?.text = getString(R.string.svaga_tg_title)
         if (authManager.currentToken == null) {
             // The banner is shown only while connected; if the token died meanwhile, sign in first.
             linkMode = false
@@ -280,12 +329,10 @@ class SvagaAuthDialog : DialogFragment() {
         }
         request = null
         waitingForTelegram = false
-        showWorking(getString(R.string.svaga_tg_loading))
+        showWorking(getString(R.string.svaga_tg_title), getString(R.string.svaga_tg_loading), restart = true)
         viewLifecycleOwner.lifecycleScope.launch {
             authManager.beginSignIn()
                 .onSuccess { req ->
-                    statusView?.text = getString(R.string.svaga_tg_hint)
-                    webContainer?.isVisible = true
                     // request stays null: the site exchanges this code and shows its Telegram step.
                     webView?.loadUrl(req.authorizeUrl)
                 }
@@ -348,17 +395,54 @@ class SvagaAuthDialog : DialogFragment() {
 
     // region UI state
 
-    private fun showWorking(text: String) {
-        statusView?.text = text
-        progress?.isVisible = true
+    /** The branded panel with the fake-progress bar; [restart] starts the bar from zero. */
+    private fun showWorking(title: String, subtitle: String, restart: Boolean) {
+        titleView?.text = null
+        statusView?.isVisible = false
         actionRow?.isVisible = false
+        pageProgress?.isVisible = false
+        webContainer?.isVisible = false
+        panelTitle?.text = title
+        panelSubtitle?.text = subtitle
+        panel?.isVisible = true
+        if (restart) fakeBar?.start() else fakeBar?.resume()
+    }
+
+    /** A page (Twitch or the Svaga+ site) that needs the viewer. */
+    private fun showWeb(title: String, hint: String) {
+        fakeBar?.pause()
+        panel?.isVisible = false
+        actionRow?.isVisible = false
+        titleView?.text = title
+        statusView?.text = hint
+        statusView?.isVisible = true
+        webContainer?.isVisible = true
+    }
+
+    /** Plain text with actions below: errors and the Telegram offer. */
+    private fun showMessage(title: String, text: String) {
+        fakeBar?.reset()
+        panel?.isVisible = false
+        pageProgress?.isVisible = false
+        webContainer?.isVisible = false
+        titleView?.text = title
+        statusView?.text = text
+        statusView?.isVisible = true
     }
 
     private fun showError(text: String, retry: () -> Unit) {
-        statusView?.text = text
-        progress?.isVisible = false
-        webContainer?.isVisible = false
+        showMessage(titleView?.text?.takeIf { it.isNotEmpty() }?.toString() ?: panelTitle?.text?.toString().orEmpty(), text)
         showActions(primary = getString(R.string.svaga_signin_retry) to retry, secondary = null)
+    }
+
+    /** First page that finished loading behind the panel: show it, it waits for the viewer. */
+    private fun revealPage(url: String) {
+        if (panel?.isVisible != true || callbackHandled || url == "about:blank") return
+        if (linkMode) {
+            fakeBar?.finish { showWeb(getString(R.string.svaga_tg_title), getString(R.string.svaga_tg_hint)) }
+        } else {
+            showWeb(getString(R.string.svaga_signin_title), getString(R.string.svaga_signin_hint))
+        }
     }
 
     private fun showActions(primary: Pair<String, () -> Unit>, secondary: Pair<String, () -> Unit>?) {
@@ -420,11 +504,13 @@ class SvagaAuthDialog : DialogFragment() {
 
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
             if (handleRedirect(url)) return
-            progress?.isVisible = true
+            if (webContainer?.isVisible == true) pageProgress?.isVisible = true
         }
 
         override fun onPageFinished(view: WebView, url: String) {
-            if (!callbackHandled) progress?.isVisible = false
+            if (callbackHandled) return
+            pageProgress?.isVisible = false
+            revealPage(url)
         }
 
         override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
@@ -509,7 +595,12 @@ class SvagaAuthDialog : DialogFragment() {
         webView?.destroy()
         webView = null
         webContainer = null
-        progress = null
+        pageProgress = null
+        fakeBar?.reset()
+        fakeBar = null
+        panel = null
+        panelTitle = null
+        panelSubtitle = null
         statusView = null
         titleView = null
         actionRow = null

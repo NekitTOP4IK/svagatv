@@ -228,6 +228,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             app:constraint_referenced_ids="textEmote,textFollowers,textUnique,textSlow,textSubs"
+            app:flow_horizontalGap="12dp"
             app:flow_wrapMode="chain"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"

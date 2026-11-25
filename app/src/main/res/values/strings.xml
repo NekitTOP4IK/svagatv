@@ -168,12 +168,12 @@
     <string name="video_type_upload">Upload</string>
     <string name="all">All</string>
     <string name="type">Type</string>
-    <string name="room_emote">Emote</string>
-    <string name="room_followers">Followers</string>
-    <string name="room_followers_min">Followers %s</string>
-    <string name="room_unique">Unique</string>
-    <string name="room_slow">Slow %s</string>
-    <string name="room_subs">Subs</string>
+    <string name="room_emote">Emote-only</string>
+    <string name="room_followers">Followers-only</string>
+    <string name="room_followers_min">Followers-only · %s+</string>
+    <string name="room_unique">Unique chat</string>
+    <string name="room_slow">Slow mode · %s</string>
+    <string name="room_subs">Subs-only</string>
     <string name="chat_join">Connected to %s</string>
     <string name="copy_clip">Copy to clipboard</string>
     <string name="chat_clear">Chat has been cleared by a moderator.</string>
@@ -1002,13 +1002,11 @@
     <string name="svaga_manage_aliases_title" tools:ignore="MissingTranslation">Manage Aliases</string>
     <string name="svaga_manage_aliases_summary" tools:ignore="MissingTranslation">%1$d custom nicknames saved</string>
     <string name="svaga_backend_url_title" tools:ignore="MissingTranslation">Svaga+ Backend URL</string>
-    <string name="svaga_dev_tools_title" tools:ignore="MissingTranslation">Developer tools</string>
-    <string name="svaga_dev_tools_summary" tools:ignore="MissingTranslation">Backend, account, network and socket diagnostics. Debug builds only.</string>
+    <string name="svaga_dev_tools_title" tools:ignore="MissingTranslation">Dev tools</string>
     <string name="svaga_backend_url_invalid" tools:ignore="MissingTranslation">Enter an address starting with https:// or http://</string>
-    <string name="svaga_signin_title" tools:ignore="MissingTranslation">Sign in to Svaga+ with Twitch</string>
-    <string name="svaga_signin_loading" tools:ignore="MissingTranslation">Opening Twitch…</string>
-    <string name="svaga_signin_exchanging" tools:ignore="MissingTranslation">Connecting Svaga+…</string>
-    <string name="svaga_signin_hint" tools:ignore="MissingTranslation">If you have allowed Svaga+ before, this closes by itself.</string>
+    <string name="svaga_signin_title" tools:ignore="MissingTranslation">Sign in to SVAGA+</string>
+    <string name="svaga_signin_wait" tools:ignore="MissingTranslation">Signing you in, please wait</string>
+    <string name="svaga_signin_hint" tools:ignore="MissingTranslation">Confirm the sign-in on the Twitch page</string>
     <string name="svaga_signin_retry" tools:ignore="MissingTranslation">Try again</string>
     <string name="svaga_signin_denied" tools:ignore="MissingTranslation">Sign-in was cancelled on the Twitch page</string>
     <string name="svaga_signin_state_mismatch" tools:ignore="MissingTranslation">The sign-in response did not match this attempt. Try again.</string>
