@@ -158,7 +158,7 @@
     <string name="chat_ban">%s был навсегда заблокирован</string>
     <string name="chat_clearmsg">Сообщение от %1$s удалено: %2$s</string>
     <string name="chat_first">Первый раз в чате</string>
-    <string name="chat_reward">Списание баллов канала</string>
+    <string name="chat_reward">Получает награду</string>
     <string name="always">Всегда</string>
     <string name="local">Локально</string>
     <string name="days">д</string>
@@ -423,8 +423,8 @@
     <string name="follow_local">Отслеживать локально</string>
     <string name="hide">Скрыть</string>
     <string name="chat_ssl">Подключение через SSL</string>
-    <string name="redeemed">Активировал(а) %s</string>
-    <string name="user_redeemed">%1$s активировал(а) %2$s</string>
+    <string name="redeemed">Получает награду: %s</string>
+    <string name="user_redeemed">%1$s получает награду: %2$s</string>
     <string name="enable_pubsub">Включить PubSub</string>
     <string name="bookmark">Закладка</string>
     <string name="dark_theme_on">Если тёмная тема включена</string>
@@ -783,7 +783,7 @@
     <string name="channel_rewards_rejected">Twitch отклонил получение награды. Обновите список и проверьте аккаунт.</string>
     <string name="channel_rewards_unknown">Twitch не подтвердил результат. Баллы могли списаться — проверьте награды на Twitch. Повторно отсюда эта награда не отправится.</string>
     <string name="channel_rewards_success">Награда получена.</string>
-    <string name="channel_rewards_empty">На этом канале нет своих наград.</string>
+    <string name="channel_rewards_empty">На этом канале сейчас нет доступных наград.</string>
     <string name="channel_rewards_confirm">Потратить %1$s баллов на «%2$s»?</string>
     <string name="channel_rewards_spend">Потратить %1$s</string>
     <string name="channel_rewards_option">%1$s · %2$s баллов</string>
@@ -795,6 +795,16 @@
     <string name="channel_rewards_login_action">Войти через twitch.tv</string>
     <string name="channel_rewards_unavailable_short">Недоступна</string>
     <string name="channel_rewards_insufficient_short">Не хватает</string>
+    <string name="channel_rewards_balance_free">∞</string>
+    <string name="channel_rewards_free_note">Это ваш канал: награды для вас бесплатны.</string>
+    <string name="channel_rewards_paused">На паузе</string>
+    <string name="channel_rewards_out_of_stock">Закончилась</string>
+    <string name="channel_rewards_cooldown">Перезарядка</string>
+    <string name="stv_event_someone">Кто-то</string>
+    <string name="stv_event_added">%1$s добавил(а) смайлик</string>
+    <string name="stv_event_removed">%1$s убрал(а) смайлик</string>
+    <string name="stv_event_renamed">%1$s переименовал(а) смайлик</string>
+    <string name="stv_event_more">…и ещё %1$d изменений смайликов 7TV</string>
     <string name="account_button_connected">Аккаунт: СВАГА+ подключена</string>
     <string name="account_button_not_connected">Аккаунт: СВАГА+ не подключена</string>
     <string name="account_section_twitch">Twitch</string>

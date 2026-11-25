@@ -14,6 +14,8 @@ object StvEventApiUtils {
         val added: List<Emote>,
         val removed: List<Emote>,
         val updated: List<Pair<Emote, Emote>>,
+        /** Who changed the set, as 7TV names them (display name). */
+        val actor: String? = null,
     )
 
     fun parseEmoteSetUpdate(body: JSONObject, useWebp: Boolean, channelStvEmoteSetId: String?): EmoteSetUpdate? {
@@ -58,7 +60,8 @@ object StvEventApiUtils {
                     }
                 }
             }
-            return EmoteSetUpdate(channelSet, id, added, removed, updated)
+            val actor = body.optJSONObject("actor")?.let { it.optString("display_name").takeIf(String::isNotBlank) ?: it.optString("username").takeIf(String::isNotBlank) }
+            return EmoteSetUpdate(channelSet, id, added, removed, updated, actor)
         }
         return null
     }

@@ -11,6 +11,8 @@ import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.github.andreyasadchy.xtra.R
+import com.github.andreyasadchy.xtra.model.chat.StvEmoteEvent
+import com.github.andreyasadchy.xtra.model.chat.ChannelRewardChatInfo
 import com.github.andreyasadchy.xtra.devtools.DebugSection
 import com.github.andreyasadchy.xtra.model.chat.Badge
 import com.github.andreyasadchy.xtra.model.chat.ChannelPointReward
@@ -51,6 +53,7 @@ import com.github.andreyasadchy.xtra.util.prefs
 import com.github.andreyasadchy.xtra.util.tokenPrefs
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
@@ -139,6 +142,10 @@ class ChatViewModel : ViewModel {
     private var started = false
     var autoReconnect = true
     internal val debugTracker = ChatDebugTracker()
+
+    /** The channel's rewards and points icon, to label redemptions that arrive with only an id. */
+    @Volatile
+    private var rewardChatInfo: ChannelRewardChatInfo? = null
 
     private var chatReplayManager: ChatReplayManager? = null
     private var chatReplayManagerLocal: ChatReplayManagerLocal? = null
@@ -734,6 +741,7 @@ class ChatViewModel : ViewModel {
     }
 
     fun onMessage(message: ChatMessage) {
+        rewardChatInfo?.enrich(message.reward)
         if (messageStore.append(message)) {
             scheduleMessageDrain()
         }
@@ -764,6 +772,7 @@ class ChatViewModel : ViewModel {
         stopLiveChat()
         started = true
         debugTracker.start(channelId, channelLogin)
+        loadRewardChatInfo(channelLogin)
         val gqlHeaders = TwitchApiHelper.getGQLHeaders(applicationContext, true)
         val helixHeaders = TwitchApiHelper.getHelixHeaders(applicationContext)
         val networkLibrary = applicationContext.prefs().getString(C.NETWORK_LIBRARY, "OkHttp")
@@ -932,6 +941,48 @@ class ChatViewModel : ViewModel {
 
     fun isActive(): Boolean? {
         return chatReadJob?.isActive
+    }
+
+    /** Loads reward titles/costs/colours and the points icon (works signed out too). */
+    private fun loadRewardChatInfo(channelLogin: String) {
+        rewardChatInfo = null
+        viewModelScope.launch {
+            val info = try {
+                val prefs = applicationContext.prefs()
+                val headers = ChannelPointRewardsSessionProvider.webHeaders(prefs, applicationContext.tokenPrefs())
+                    .takeIf { !it[C.HEADER_TOKEN].isNullOrBlank() }
+                    ?: TwitchApiHelper.getGQLHeaders(applicationContext)
+                graphQLRepository.loadChannelPointRewards(prefs.getString(C.NETWORK_LIBRARY, "OkHttp"), headers, channelLogin).chatInfo()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            } ?: return@launch
+            rewardChatInfo = info
+            var changed = false
+            synchronized(chatMessages) {
+                chatMessages.forEach { message ->
+                    message.reward?.let {
+                        info.enrich(it)
+                        changed = true
+                    }
+                }
+            }
+            if (changed && !reloadMessages.value) reloadMessages.value = true
+        }
+    }
+
+    /** One chat line per 7TV emote change on the channel ("7TV · X added the emote [img] (name)"). */
+    private fun postStvEvents(result: StvEventApiUtils.EmoteSetUpdate) {
+        val actor = result.actor ?: ContextCompat.getString(applicationContext, R.string.stv_event_someone)
+        fun text(id: Int) = ContextCompat.getString(applicationContext, id).format(actor)
+        val events = result.added.map { StvEmoteEvent(StvEmoteEvent.Kind.ADDED, text(R.string.stv_event_added), it, "(${it.name})") } +
+            result.removed.map { StvEmoteEvent(StvEmoteEvent.Kind.REMOVED, text(R.string.stv_event_removed), it, "(${it.name})") } +
+            result.updated.map { (old, new) -> StvEmoteEvent(StvEmoteEvent.Kind.RENAMED, text(R.string.stv_event_renamed), new, "${old.name} → ${new.name}") }
+        events.take(MAX_STV_EVENT_LINES).forEach { onMessage(ChatMessage(stvEvent = it, timestamp = System.currentTimeMillis())) }
+        if (events.size > MAX_STV_EVENT_LINES) {
+            onMessage(ChatMessage(systemMsg = ContextCompat.getString(applicationContext, R.string.stv_event_more).format(events.size - MAX_STV_EVENT_LINES)))
+        }
     }
 
     /** Read-only state for the debug-only player panel. Main thread. */
@@ -1370,6 +1421,7 @@ class ChatViewModel : ViewModel {
             if (result != null) {
                 if (result.channelSet) {
                     if (stvLiveUpdates) {
+                        postStvEvents(result)
                         val removedEmotes = (result.removed + result.updated.map { it.first }).map { it.name }
                         val newEmotes = result.added + result.updated.map { it.second }
                         synchronized(thirdPartyEmotes) {
@@ -2876,6 +2928,7 @@ class ChatViewModel : ViewModel {
     }
 
     companion object {
+        private const val MAX_STV_EVENT_LINES = 5
         private const val MESSAGE_BATCH_MS = 100L
 
         private var savedEmoteSets: List<String>? = null

@@ -447,8 +447,8 @@
     <string name="follow_local">Follow locally</string>
     <string name="hide">Hide</string>
     <string name="chat_ssl">Connect using SSL</string>
-    <string name="redeemed">Redeemed %s</string>
-    <string name="user_redeemed">%1$s redeemed %2$s</string>
+    <string name="redeemed">Redeems: %s</string>
+    <string name="user_redeemed">%1$s redeems: %2$s</string>
     <string name="enable_pubsub">Enable PubSub</string>
     <string name="bookmark">Bookmark</string>
     <string name="dark_theme_on">Dark theme on</string>
@@ -956,6 +956,16 @@
     <string name="channel_rewards_login_action" tools:ignore="MissingTranslation">Sign in via twitch.tv</string>
     <string name="channel_rewards_unavailable_short" tools:ignore="MissingTranslation">Unavailable</string>
     <string name="channel_rewards_insufficient_short" tools:ignore="MissingTranslation">Not enough</string>
+    <string name="channel_rewards_balance_free" tools:ignore="MissingTranslation">∞</string>
+    <string name="channel_rewards_free_note" tools:ignore="MissingTranslation">Your channel: rewards are free for you.</string>
+    <string name="channel_rewards_paused" tools:ignore="MissingTranslation">Paused</string>
+    <string name="channel_rewards_out_of_stock" tools:ignore="MissingTranslation">Sold out</string>
+    <string name="channel_rewards_cooldown" tools:ignore="MissingTranslation">Cooling down</string>
+    <string name="stv_event_someone" tools:ignore="MissingTranslation">Someone</string>
+    <string name="stv_event_added" tools:ignore="MissingTranslation">%1$s added the emote</string>
+    <string name="stv_event_removed" tools:ignore="MissingTranslation">%1$s removed the emote</string>
+    <string name="stv_event_renamed" tools:ignore="MissingTranslation">%1$s renamed the emote</string>
+    <string name="stv_event_more" tools:ignore="MissingTranslation">…and %1$d more 7TV emote changes</string>
     <string name="device_code_phone" tools:ignore="MissingTranslation">Sign in with your phone</string>
     <string name="device_code_instructions" tools:ignore="MissingTranslation">Scan this code with another device, or open twitch.tv/activate in a browser and enter the code. Authorize the device, then choose Check sign-in.</string>
     <string name="device_code_qr" tools:ignore="MissingTranslation">QR code for Twitch device activation. You can also enter the displayed code at twitch.tv/activate.</string>

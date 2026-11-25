@@ -108,7 +108,9 @@ class ChannelPointsDialog : BottomSheetDialogFragment() {
         isCancelable = !state.sending
 
         binding.balance.isVisible = catalog != null
-        binding.balance.text = catalog?.let { getString(R.string.channel_rewards_balance_short, number.format(it.balance)) }
+        binding.balance.text = catalog?.let {
+            if (it.freeRedemptions) getString(R.string.channel_rewards_balance_free) else getString(R.string.channel_rewards_balance_short, number.format(it.balance))
+        }
         binding.progress.isVisible = state.busy
         binding.refresh.isVisible = reward == null
         binding.refresh.isEnabled = !state.busy
@@ -124,7 +126,10 @@ class ChannelPointsDialog : BottomSheetDialogFragment() {
             binding.detailsCost.text = getString(R.string.channel_rewards_points, number.format(reward.cost))
             binding.summary.text = listOfNotNull(
                 reward.prompt?.takeIf { it.isNotBlank() },
-                catalog?.let { getString(R.string.channel_rewards_after, number.format((it.balance - reward.cost).coerceAtLeast(0))) },
+                catalog?.let {
+                    if (it.freeRedemptions) getString(R.string.channel_rewards_free_note)
+                    else getString(R.string.channel_rewards_after, number.format((it.balance - reward.cost).coerceAtLeast(0)))
+                },
             ).joinToString("\n\n")
             binding.summary.isVisible = binding.summary.text.isNotEmpty()
             binding.inputLayout.isVisible = reward.requiresInput
@@ -209,6 +214,9 @@ class ChannelPointsDialog : BottomSheetDialogFragment() {
             rowItems.forEach { option ->
                 val reason = when {
                     option.id in state.blockedRewardIds -> getString(R.string.channel_rewards_check_twitch)
+                    option.paused -> getString(R.string.channel_rewards_paused)
+                    option.outOfStock -> getString(R.string.channel_rewards_out_of_stock)
+                    option.cooldownUntil != null -> getString(R.string.channel_rewards_cooldown)
                     !option.available -> getString(R.string.channel_rewards_unavailable_short)
                     option.cost > catalog.balance -> getString(R.string.channel_rewards_insufficient_short)
                     else -> null

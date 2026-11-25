@@ -467,6 +467,19 @@ Human QA completed:
   opening an account sheet (Twitch sign-in/out, Svaga+ connect, Viewer Hub,
   Telegram, settings).
 
+- 2026-11-26: Channel Points and chat events from phone testing. Rewards:
+  Twitch's ChannelPointsContext lists rewards the streamer switched off
+  (`isEnabled:false`, e.g. all 7 on one big channel), which the sheet showed
+  as "unavailable"; they are now hidden like on Twitch, and the rest say why
+  (paused, sold out, cooling down). The broadcaster spends nothing
+  (`canRedeemRewardsForFree`), so balance shows ∞ instead of 0. Chat:
+  redemptions read "Получает награду: **Title** (points-icon 199)" with an
+  accent bar in the reward's colour; id-only redemptions (IRC/EventSub
+  without PubSub) are labelled from the channel's reward list loaded once
+  per chat (anonymous request works). 7TV emote-set changes post "7TV · X
+  добавил(а) смайлик [emote] (name)" lines (added/removed/renamed, max 5 per
+  update). Avatar badge approved as size S with the cut-out ring.
+
 ## Decisions
 
 - Decision: use the same viewer OAuth flow as the extension, with only the

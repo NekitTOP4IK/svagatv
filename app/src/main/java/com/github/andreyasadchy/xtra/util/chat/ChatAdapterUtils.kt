@@ -24,6 +24,10 @@ import coil3.network.httpHeaders
 import coil3.request.ImageRequest
 import com.github.andreyasadchy.xtra.BuildConfig
 import com.github.andreyasadchy.xtra.R
+import androidx.core.graphics.toColorInt
+import com.github.andreyasadchy.xtra.model.chat.ChannelPointReward
+import com.github.andreyasadchy.xtra.model.chat.StvEmoteEvent
+import com.github.andreyasadchy.xtra.ui.view.ChatAccentBarDrawable
 import com.github.andreyasadchy.xtra.model.chat.ChatMessage
 import com.github.andreyasadchy.xtra.model.chat.CheerEmote
 import com.github.andreyasadchy.xtra.model.chat.Emote
@@ -72,6 +76,48 @@ object ChatAdapterUtils {
         var translated = false
         var builderIndex = 0
         when {
+            chatMessage.stvEvent != null -> {
+                val event = chatMessage.stvEvent
+                val gray = getSavedColor("#999999", savedColors, useReadableColors, isLightTheme)
+                if (chatMessage.timestamp != null && enableTimestamps) {
+                    TwitchApiHelper.getTimestamp(chatMessage.timestamp, timestampFormat)?.let { timestamp ->
+                        builder.append("$timestamp ")
+                        builder.setSpan(ForegroundColorSpan(gray), 0, timestamp.length, SPAN_EXCLUSIVE_EXCLUSIVE)
+                        builderIndex += timestamp.length + 1
+                    }
+                }
+                builder.append("7TV ")
+                builder.setSpan(ForegroundColorSpan(ChatAccentBarDrawable.STV_BLUE), builderIndex, builderIndex + 3, SPAN_EXCLUSIVE_EXCLUSIVE)
+                builder.setSpan(StyleSpan(Typeface.BOLD), builderIndex, builderIndex + 3, SPAN_EXCLUSIVE_EXCLUSIVE)
+                builderIndex = builder.length
+                builder.append("${event.before} ")
+                builder.setSpan(ForegroundColorSpan(gray), builderIndex, builder.length, SPAN_EXCLUSIVE_EXCLUSIVE)
+                builderIndex = builder.length
+                builder.append(". ")
+                builder.setSpan(ForegroundColorSpan(Color.TRANSPARENT), builderIndex, builderIndex + 1, SPAN_EXCLUSIVE_EXCLUSIVE)
+                images.add(Image(
+                    url1x = event.emote.url1x,
+                    url2x = event.emote.url2x,
+                    url3x = event.emote.url3x,
+                    url4x = event.emote.url4x,
+                    format = event.emote.format,
+                    isAnimated = event.emote.isAnimated,
+                    isEmote = true,
+                    thirdParty = true,
+                    start = builderIndex++,
+                    end = builderIndex++
+                ))
+                builder.append(event.after)
+                builder.setSpan(ForegroundColorSpan(gray), builderIndex, builder.length, SPAN_EXCLUSIVE_EXCLUSIVE)
+                builderIndex = builder.length
+                itemView.background = ChatAccentBarDrawable(
+                    when (event.kind) {
+                        StvEmoteEvent.Kind.ADDED -> ChatAccentBarDrawable.ADDED
+                        StvEmoteEvent.Kind.REMOVED -> ChatAccentBarDrawable.REMOVED
+                        StvEmoteEvent.Kind.RENAMED -> ChatAccentBarDrawable.RENAMED
+                    }
+                )
+            }
             chatMessage.isReply -> {
                 val replyAlias = svagaContext?.repository?.aliasManager?.getAlias(chatMessage.reply?.userLogin)
                 val userName = if (!replyAlias.isNullOrBlank()) {
@@ -134,32 +180,20 @@ object ChatAdapterUtils {
                         } else {
                             chatMessage.userName
                         }
-                        val string = redeemedNoMsg.format(userName, chatMessage.reward.title)
-                        builder.append("$string ")
-                        builder.setSpan(ForegroundColorSpan(getSavedColor("#999999", savedColors, useReadableColors, isLightTheme)), builderIndex, builderIndex + string.length, SPAN_EXCLUSIVE_EXCLUSIVE)
-                        if (showSystemMessageEmotes) {
-                            prepareEmotes(chatMessage, string, builder, builderIndex, images, imageClick, useReadableColors, isLightTheme, enableOverlayEmotes, useBoldNames, loggedInUser, chatUrl, getEmoteBytes, savedColors, localTwitchEmotes, showPersonalEmotes, personalEmoteSets, null, thirdPartyEmotes, cheerEmotes, savedLocalTwitchEmotes, savedLocalCheerEmotes, savedLocalEmotes)
-                        }
-                        builderIndex = builder.length
-                        builder.append(". ")
-                        builder.setSpan(ForegroundColorSpan(Color.TRANSPARENT), builderIndex, builderIndex + 1, SPAN_EXCLUSIVE_EXCLUSIVE)
-                        images.add(Image(
-                            url1x = chatMessage.reward.url1x,
-                            url2x = chatMessage.reward.url2x,
-                            url3x = chatMessage.reward.url4x,
-                            url4x = chatMessage.reward.url4x,
-                            start = builderIndex++,
-                            end = builderIndex++
-                        ))
-                        if (chatMessage.reward.cost != null) {
-                            val cost = NumberFormat.getInstance().format(chatMessage.reward.cost)
-                            builder.append(cost)
-                            builder.setSpan(ForegroundColorSpan(getSavedColor("#999999", savedColors, useReadableColors, isLightTheme)), builderIndex, builderIndex + cost.length, SPAN_EXCLUSIVE_EXCLUSIVE)
-                            builderIndex += cost.length
-                        }
+                        val gray = getSavedColor("#999999", savedColors, useReadableColors, isLightTheme)
+                        val title = chatMessage.reward.title!!
+                        val string = redeemedNoMsg.format(userName, title)
+                        builder.append(string)
+                        builder.setSpan(ForegroundColorSpan(gray), builderIndex, builderIndex + string.length, SPAN_EXCLUSIVE_EXCLUSIVE)
+                        boldRewardTitle(builder, builderIndex, string, title, isLightTheme)
+                        builderIndex = appendRewardCost(builder, chatMessage.reward, images, gray)
                     }
                 }
-                itemView.setBackgroundResource(0)
+                if (chatMessage.reward?.title != null && chatMessage.systemMsg == null) {
+                    itemView.background = ChatAccentBarDrawable(rewardColor(chatMessage.reward))
+                } else {
+                    itemView.setBackgroundResource(0)
+                }
             }
             else -> {
                 if (chatMessage.systemMsg != null) {
@@ -177,24 +211,14 @@ object ChatAdapterUtils {
                     builderIndex += firstChatMsg.length + 1
                 }
                 if (chatMessage.reward?.title != null) {
-                    val string = redeemedChatMsg.format(chatMessage.reward.title)
-                    builder.append("$string ")
-                    builderIndex += string.length + 1
-                    builder.append(". ")
-                    builder.setSpan(ForegroundColorSpan(Color.TRANSPARENT), builderIndex, builderIndex + 1, SPAN_EXCLUSIVE_EXCLUSIVE)
-                    images.add(Image(
-                        url1x = chatMessage.reward.url1x,
-                        url2x = chatMessage.reward.url2x,
-                        url3x = chatMessage.reward.url4x,
-                        url4x = chatMessage.reward.url4x,
-                        start = builderIndex++,
-                        end = builderIndex++
-                    ))
-                    if (chatMessage.reward.cost != null) {
-                        val cost = NumberFormat.getInstance().format(chatMessage.reward.cost)
-                        builder.append(cost)
-                        builderIndex += cost.length
-                    }
+                    // "Получает награду: <b>Title</b> (icon 199)", like Twitch's web chat.
+                    val gray = getSavedColor("#999999", savedColors, useReadableColors, isLightTheme)
+                    val title = chatMessage.reward.title!!
+                    val string = redeemedChatMsg.format(title)
+                    builder.append(string)
+                    builder.setSpan(ForegroundColorSpan(gray), builderIndex, builderIndex + string.length, SPAN_EXCLUSIVE_EXCLUSIVE)
+                    boldRewardTitle(builder, builderIndex, string, title, isLightTheme)
+                    builderIndex = appendRewardCost(builder, chatMessage.reward, images, gray)
                     builder.append("\n")
                     builderIndex += 1
                 } else {
@@ -448,7 +472,7 @@ object ChatAdapterUtils {
                 }
                 when {
                     chatMessage.isFirst && firstMsgVisibility < 2 -> itemView.setBackgroundResource(R.color.chatMessageFirst)
-                    chatMessage.reward?.id != null && firstMsgVisibility < 2 -> itemView.setBackgroundResource(R.color.chatMessageReward)
+                    chatMessage.reward?.id != null && firstMsgVisibility < 2 -> itemView.background = ChatAccentBarDrawable(rewardColor(chatMessage.reward))
                     chatMessage.systemMsg != null || chatMessage.msgId != null -> itemView.setBackgroundResource(R.color.chatMessageNotice)
                     wasMentioned -> itemView.setBackgroundResource(R.color.chatMessageMention)
                     svagaContext?.enableZebraStripes == true && svagaContext.rowPosition % 2 == 1 -> {
@@ -460,6 +484,44 @@ object ChatAdapterUtils {
         }
         return MessageResult(builder, images, imagePaint, userName, userNameStartIndex, translated)
     }
+
+    /** Title in the reward line is shown bold and in the normal text colour. */
+    private fun boldRewardTitle(builder: SpannableStringBuilder, start: Int, string: String, title: String, isLightTheme: Boolean) {
+        val at = string.lastIndexOf(title)
+        if (at < 0) return
+        // Set after the grey span over the whole line, so the title keeps the normal text colour.
+        builder.setSpan(ForegroundColorSpan(if (isLightTheme) 0xFF0E0E10.toInt() else 0xFFEFEFF1.toInt()), start + at, start + at + title.length, SPAN_EXCLUSIVE_EXCLUSIVE)
+        builder.setSpan(StyleSpan(Typeface.BOLD), start + at, start + at + title.length, SPAN_EXCLUSIVE_EXCLUSIVE)
+    }
+
+    /** Appends " (icon cost)" using the channel's points icon; returns the new end index. */
+    private fun appendRewardCost(builder: SpannableStringBuilder, reward: ChannelPointReward, images: ArrayList<Image>, gray: Int): Int {
+        val cost = reward.cost ?: return builder.length
+        var index = builder.length
+        builder.append(" (")
+        builder.setSpan(ForegroundColorSpan(gray), index, index + 2, SPAN_EXCLUSIVE_EXCLUSIVE)
+        index += 2
+        val iconUrl = reward.pointsIconUrl
+        if (iconUrl != null || reward.url1x != null || reward.url2x != null || reward.url4x != null) {
+            builder.append(". ")
+            builder.setSpan(ForegroundColorSpan(Color.TRANSPARENT), index, index + 1, SPAN_EXCLUSIVE_EXCLUSIVE)
+            images.add(Image(
+                url1x = iconUrl ?: reward.url1x,
+                url2x = iconUrl ?: reward.url2x,
+                url3x = iconUrl ?: reward.url4x,
+                url4x = iconUrl ?: reward.url4x,
+                start = index++,
+                end = index++
+            ))
+        }
+        val text = NumberFormat.getInstance().format(cost) + ")"
+        builder.append(text)
+        builder.setSpan(ForegroundColorSpan(gray), index, index + text.length, SPAN_EXCLUSIVE_EXCLUSIVE)
+        return builder.length
+    }
+
+    private fun rewardColor(reward: ChannelPointReward): Int =
+        reward.backgroundColor?.let { runCatching { it.toColorInt() }.getOrNull() } ?: ChatAccentBarDrawable.TWITCH_PURPLE
 
     class MessageResult(
         val builder: SpannableStringBuilder,

@@ -12,6 +12,18 @@ data class ChannelPointRewardOption(
     val imageUrl: String? = null,
     /** Reward tile colour as Twitch sends it (`#RRGGBB`); display only. */
     val backgroundColor: String? = null,
+    val paused: Boolean = false,
+    val outOfStock: Boolean = false,
+    /** Epoch ms until the reward's cooldown ends, when it is cooling down. */
+    val cooldownUntil: Long? = null,
+    val subOnly: Boolean = false,
 )
 
-data class ChannelPointRewardCatalog(val balance: Int, val rewards: List<ChannelPointRewardOption>)
+data class ChannelPointRewardCatalog(
+    val balance: Int,
+    val rewards: List<ChannelPointRewardOption>,
+    /** The broadcaster redeems for free; [balance] is then [Int.MAX_VALUE]. */
+    val freeRedemptions: Boolean = false,
+    /** The channel's own points icon, for chat redemption lines. */
+    val pointsIconUrl: String? = null,
+)
