@@ -452,6 +452,21 @@ Human QA completed:
   do. Checks: `assembleDebug`, `lintDebug` (0 errors), new
   `SvagaViewerHubTest` (7). Not yet used on the phone (it was locked).
 
+- 2026-11-25: Maintainer feedback on the phone. Fixed: the Style tab now
+  always shows which channel is being styled (channel card, "В чате <ch>",
+  per-channel save state); adding a gradient colour no longer moves the
+  others (new stop goes into the widest gap); Svaga+ drop-shadows are
+  converted from CSS px to device px and from CSS blur to Skia radius, so
+  glow and outline match the website and extension (7TV paints untouched).
+  Lag: the debug build runs from the APK with JIT (debuggable) next to
+  LeakCanary on a phone with nearly full RAM; failed font downloads were also
+  retried on every chat line (now 10-minute back-off), and the hub kept all
+  tabs alive (now only the visible one). Added a local `dev` build type
+  (release-like, dev tools, no LeakCanary) for realistic speed. Added the
+  account avatar button on the main screens (Twitch avatar or silhouette)
+  opening an account sheet (Twitch sign-in/out, Svaga+ connect, Viewer Hub,
+  Telegram, settings).
+
 ## Decisions
 
 - Decision: use the same viewer OAuth flow as the extension, with only the

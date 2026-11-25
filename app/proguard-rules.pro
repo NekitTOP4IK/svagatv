@@ -44,3 +44,5 @@
 -keep class androidx.navigation.fragment.NavHostFragment {
     *;
 }
+# Dev tools (debug and dev builds only) are found by reflection from DevTools.kt.
+-keep class com.github.andreyasadchy.xtra.devtools.DebugDevTools { *; }

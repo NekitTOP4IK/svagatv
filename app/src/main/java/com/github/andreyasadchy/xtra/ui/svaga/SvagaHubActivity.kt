@@ -71,7 +71,6 @@ class SvagaHubActivity : AppCompatActivity() {
                 Tab.SUBSCRIPTIONS -> SvagaSubscriptionsFragment()
             }
         }
-        binding.pager.offscreenPageLimit = TABS.size
         TabLayoutMediator(binding.tabs, binding.pager) { tab, position ->
             tab.setText(TABS[position].title)
         }.attach()

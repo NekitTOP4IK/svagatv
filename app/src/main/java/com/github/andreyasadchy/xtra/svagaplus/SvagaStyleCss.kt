@@ -84,9 +84,33 @@ data class SvagaGradientSpec(
 ) {
     data class Stop(val color: String, val position: Float)
 
+    /** Stops sorted by position (CSS clamps out-of-order stops); the editor keeps its own order. */
     fun toCss(): String {
-        val body = stops.joinToString(", ") { "${it.color} ${SvagaStyleCss.number(it.position)}%" }
+        val body = stops.sortedBy { it.position }.joinToString(", ") { "${it.color} ${SvagaStyleCss.number(it.position)}%" }
         return if (radial) "radial-gradient(circle, $body)" else "linear-gradient(${angle}deg, $body)"
+    }
+
+    /**
+     * Adds a colour in the middle of the widest gap between existing stops (or at the end),
+     * copying the colour on its left. Existing stops keep their positions.
+     */
+    fun withAddedStop(): Pair<SvagaGradientSpec, Int> {
+        if (stops.size >= MAX_STOPS) return this to stops.lastIndex
+        val sorted = stops.sortedBy { it.position }
+        val edges = listOf(0f) + sorted.map { it.position } + listOf(100f)
+        var bestIndex = 0
+        var bestGap = -1f
+        for (i in 0 until edges.size - 1) {
+            val gap = edges[i + 1] - edges[i]
+            if (gap > bestGap) {
+                bestGap = gap
+                bestIndex = i
+            }
+        }
+        val position = ((edges[bestIndex] + edges[bestIndex + 1]) / 2f).let { Math.round(it).toFloat() }
+        val color = (sorted.getOrNull(bestIndex - 1) ?: sorted.first()).color
+        val newStops = stops + Stop(color, position)
+        return copy(stops = newStops) to newStops.lastIndex
     }
 
     companion object {

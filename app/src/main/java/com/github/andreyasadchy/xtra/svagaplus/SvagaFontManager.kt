@@ -38,6 +38,12 @@ class SvagaFontManager @Inject constructor(
     private val presetRegistry = ConcurrentHashMap<String, SvagaFontPreset>()
     private val inFlightIds: MutableSet<String> = Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
 
+    /**
+     * When a font last failed to load. Without this, every chat line and preview that asks
+     * for an unavailable font started a new download (Google CSS + HEAD + GET).
+     */
+    private val failedAt = ConcurrentHashMap<String, Long>()
+
     var onFontReadyCallback: (() -> Unit)? = null
 
     fun registerPresets(presets: Map<String, SvagaFontPreset>) {
@@ -66,6 +72,7 @@ class SvagaFontManager @Inject constructor(
 
     private fun ensureFontLoadedAsync(preset: SvagaFontPreset) {
         if (loadedTypefaces.containsKey(preset.id)) return
+        failedAt[preset.id]?.let { if (System.currentTimeMillis() - it < RETRY_AFTER_FAILURE_MS) return }
         if (!inFlightIds.add(preset.id)) return
 
         scope.launch {
@@ -105,6 +112,7 @@ class SvagaFontManager @Inject constructor(
                 }
             } catch (_: Exception) {
             } finally {
+                if (!loadedTypefaces.containsKey(preset.id)) failedAt[preset.id] = System.currentTimeMillis()
                 inFlightIds.remove(preset.id)
             }
         }
@@ -202,6 +210,7 @@ class SvagaFontManager @Inject constructor(
     }
 
     companion object {
+        private const val RETRY_AFTER_FAILURE_MS = 10 * 60_000L
         private const val LEGACY_TTF_USER_AGENT = "Mozilla/5.0 (Linux; U; Android 4.1.1; en-us) AppleWebKit/534.30 (KHTML, like Gecko) Version/4.0 Mobile Safari/534.30"
         private val FONT_SRC_URL_REGEX = Regex("""url\((https?://[^)'"\s]+\.(?:ttf|otf))\)""", RegexOption.IGNORE_CASE)
 

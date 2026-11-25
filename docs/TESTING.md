@@ -89,6 +89,16 @@ by Opus, including default-off Cast playback.
 
 ### Svaga+ local development and dev tools (SvagaTV)
 
+Two local builds carry the dev tools:
+
+- `installDebug` (`.debug`): debuggable, with LeakCanary. ART runs it from the
+  APK with JIT only, so it feels slow on a phone; use it for the debugger.
+- `installDev` (`.dev`): R8-optimized and not debuggable like release, so ART
+  compiles it ahead of time; dev tools and Chucker from `src/debug`, no
+  LeakCanary, debug key, staging URL from `local.properties`. Use it to judge
+  speed and smoothness. Never published. Xiaomi/HyperOS asks to confirm the
+  first install of a new package on the phone ("Install via USB").
+
 Local setup on Windows:
 
 - JDK 21 is required (`jvmToolchain(21)`). If `JAVA_HOME` points at an older JDK,

@@ -47,9 +47,20 @@ class SvagaPlusAndEmoteSearchTest {
         val shadows = paint.shadows
         assertNotNull(shadows)
         assertEquals(1, shadows!!.size)
+        // CSS px -> device px (Robolectric density 1) and CSS blur 4px -> Skia radius.
         assertEquals(1f, shadows[0].xOffset, 0.01f)
         assertEquals(2f, shadows[0].yOffset, 0.01f)
-        assertEquals(4f, shadows[0].radius, 0.01f)
+        assertEquals(2.6f, shadows[0].radius, 0.01f)
+    }
+
+    @Test
+    fun `drop shadows scale like css pixels on dense screens`() {
+        val glow = SvagaCssStyleParser.toAndroidShadow(0f, 0f, 6f, 0, density = 2.75f)
+        assertEquals(13.42f, glow.radius, 0.02f)
+        val stroke = SvagaCssStyleParser.toAndroidShadow(1f, -1f, 0f, 0, density = 2.75f)
+        assertEquals(2.75f, stroke.xOffset, 0.001f)
+        assertEquals(-2.75f, stroke.yOffset, 0.001f)
+        assertEquals(0.5f, stroke.radius, 0.001f)
     }
 
     @Test

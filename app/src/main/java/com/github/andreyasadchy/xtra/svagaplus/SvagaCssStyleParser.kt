@@ -233,7 +233,23 @@ object SvagaCssStyleParser {
         return null
     }
 
-    fun parseDropShadows(filterCss: String?): List<NamePaint.Shadow> {
+    /**
+     * CSS `drop-shadow(dx dy blur color)` in CSS px -> `Paint.setShadowLayer` arguments in
+     * device px. CSS px are density-independent (1 CSS px = 1 dp), and the CSS blur radius is
+     * twice the Gaussian sigma while Skia turns a shadow radius into sigma as
+     * `radius * 0.57735 + 0.5`. Without this the glow came out about half as wide as on the
+     * website and extension, and a 1px outline as a hairline.
+     */
+    fun toAndroidShadow(dx: Float, dy: Float, blur: Float, color: Int, density: Float): NamePaint.Shadow {
+        val sigma = blur.coerceAtLeast(0f) * density / 2f
+        val radius = ((sigma - 0.5f) / 0.57735f).coerceAtLeast(0.5f)
+        return NamePaint.Shadow(dx * density, dy * density, radius, color)
+    }
+
+    fun parseDropShadows(
+        filterCss: String?,
+        density: Float = android.content.res.Resources.getSystem().displayMetrics.density,
+    ): List<NamePaint.Shadow> {
         if (filterCss.isNullOrBlank()) return emptyList()
         val shadows = mutableListOf<NamePaint.Shadow>()
         val lower = filterCss.lowercase()
@@ -255,8 +271,8 @@ object SvagaCssStyleParser {
             if (nums.size >= 2) {
                 val dx = nums[0]
                 val dy = nums[1]
-                val radius = nums.getOrElse(2) { 1f }.coerceAtLeast(0.1f)
-                shadows.add(NamePaint.Shadow(dx, dy, radius, color))
+                val blur = nums.getOrElse(2) { 0f }
+                shadows.add(toAndroidShadow(dx, dy, blur, color, density))
             }
         }
         return shadows

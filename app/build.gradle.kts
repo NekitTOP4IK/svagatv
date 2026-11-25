@@ -75,6 +75,23 @@ android {
                 signingConfig = signingConfigs.getByName("release")
             }
         }
+        // Fast local test build: optimized like release (R8, not debuggable, so ART compiles
+        // it ahead of time) but with the dev tools from src/debug and the local staging URL.
+        // No LeakCanary. Installs next to the regular app as ".dev". Never published.
+        create("dev") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".dev"
+            versionNameSuffix = "-DEV"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+            buildConfigField("String", "SVAGA_STAGING_URL", "\"${svagaStagingUrl.replace("\\", "").replace("\"", "")}\"")
+        }
+    }
+    sourceSets.getByName("dev") {
+        java.directories.add("src/debug/java")
+        kotlin.directories.add("src/debug/java")
+        res.directories.add("src/debug/res")
+        manifest.srcFile("src/debug/AndroidManifest.xml")
     }
     buildFeatures {
         buildConfig = true
@@ -162,6 +179,7 @@ dependencies {
     debugImplementation("com.squareup.leakcanary:leakcanary-android:2.14")
     // Debug tools - HTTP inspector for the Svaga+ client (debug source set only)
     debugImplementation("com.github.chuckerteam.chucker:library:4.1.0")
+    "devImplementation"("com.github.chuckerteam.chucker:library:4.1.0")
 
     // Testing dependencies
     testImplementation("junit:junit:4.13.2")

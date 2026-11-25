@@ -58,6 +58,20 @@ class SvagaViewerHubTest {
     }
 
     @Test
+    fun `adding a gradient colour keeps the other positions`() {
+        val spec = SvagaGradientSpec(stops = listOf(
+            SvagaGradientSpec.Stop("#ff0000", 0f), SvagaGradientSpec.Stop("#00ff00", 25f), SvagaGradientSpec.Stop("#0000ff", 50f),
+        ))
+        val (added, index) = spec.withAddedStop()
+        assertEquals(listOf(0f, 25f, 50f, 75f), added.stops.map { it.position })
+        assertEquals(3, index)
+        assertEquals("#0000ff", added.stops[3].color)
+        // Out-of-order stops still give valid CSS.
+        val shuffled = SvagaGradientSpec(stops = listOf(SvagaGradientSpec.Stop("#000000", 80f), SvagaGradientSpec.Stop("#ffffff", 10f)))
+        assertEquals("linear-gradient(90deg, #ffffff 10%, #000000 80%)", shuffled.toCss())
+    }
+
+    @Test
     fun `draft builds the website save body`() {
         val none = SvagaStyleDraft().toRequestJson()
         assertEquals("true", none["clear_color"]!!.jsonPrimitive.content)

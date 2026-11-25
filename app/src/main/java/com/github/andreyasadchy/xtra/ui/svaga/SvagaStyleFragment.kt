@@ -146,12 +146,9 @@ class SvagaStyleFragment : Fragment() {
         }
         addStop.setOnClickListener {
             editDraft { d ->
-                val stops = d.gradient.stops
-                if (stops.size >= SvagaGradientSpec.MAX_STOPS) return@editDraft d
-                val newStops = (stops + SvagaGradientSpec.Stop(stops.last().color, 100f))
-                    .mapIndexed { i, s -> s.copy(position = i * 100f / stops.size) }
-                viewModel.activeStop.value = newStops.lastIndex
-                d.copy(rawGradient = null, gradient = d.gradient.copy(stops = newStops))
+                val (spec, index) = d.gradient.withAddedStop()
+                viewModel.activeStop.value = index
+                d.copy(rawGradient = null, gradient = spec)
             }
         }
         gradientPicker.onColorChanged = { argb ->
@@ -242,7 +239,8 @@ class SvagaStyleFragment : Fragment() {
             b.emptyState.isVisible = empty != null
             b.editor.isVisible = empty == null && channel != null
             b.saveBar.isVisible = empty == null && channel != null
-            b.channelsScroll.isVisible = state.channels.size > 1
+            b.channelsScroll.isVisible = empty == null && state.channels.size > 1
+            b.channelHeader.isVisible = empty == null && channel != null
             if (empty != null) {
                 renderEmpty(empty)
                 return
@@ -250,6 +248,7 @@ class SvagaStyleFragment : Fragment() {
             if (channel == null) return
             val draft = viewModel.draft(channel)
             val unlocks = channel.unlocks
+            renderChannelHeader(channel)
             val banned = account?.colorBanned == true
             val disabled = !channel.viewerColorsEnabled
             renderNotice(channel, banned, disabled, account?.colorBanReason)
@@ -326,6 +325,20 @@ class SvagaStyleFragment : Fragment() {
             if (chip.isChecked != isSelected) chip.isChecked = isSelected
             val channel = state.channels.firstOrNull { it.channelName == chip.tag }
             chip.text = if (channel != null && viewModel.isDirty(channel)) "${channel.channelName} •" else chip.tag as String
+        }
+    }
+
+    private fun renderChannelHeader(channel: SvagaViewerChannel) = with(binding) {
+        channelName.text = channel.channelName
+        channelMeta.text = if (channel.unlocks.isOwner) {
+            getString(R.string.svaga_style_channel_meta_owner)
+        } else {
+            getString(R.string.svaga_style_channel_meta, SvagaHubUi.months(channel.unlocks.months))
+        }
+        previewChatLabel.text = getString(R.string.svaga_style_preview_chat_on, channel.channelName)
+        if (channelAvatar.tag != channel.avatarUrl) {
+            channelAvatar.tag = channel.avatarUrl
+            SvagaHubUi.loadImage(channelAvatar, channel.avatarUrl, circle = true)
         }
     }
 
@@ -654,9 +667,9 @@ class SvagaStyleFragment : Fragment() {
         resetButton.setText(if (dirty) R.string.svaga_style_discard else R.string.svaga_style_reset)
         saveState.text = when {
             saving -> getString(R.string.svaga_style_saving)
-            dirty -> getString(R.string.svaga_style_unsaved)
-            channel.current == null -> getString(R.string.svaga_style_not_set)
-            else -> getString(R.string.svaga_style_saved_state)
+            dirty -> getString(R.string.svaga_style_unsaved_on, channel.channelName)
+            channel.current == null -> getString(R.string.svaga_style_not_set_on, channel.channelName)
+            else -> getString(R.string.svaga_style_saved_on, channel.channelName)
         }
     }
 

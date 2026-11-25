@@ -22,6 +22,7 @@ import androidx.navigation.ui.setupWithNavController
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.github.andreyasadchy.xtra.R
+import com.github.andreyasadchy.xtra.ui.account.MainAccountButton
 import com.github.andreyasadchy.xtra.databinding.FragmentStatsBinding
 import com.github.andreyasadchy.xtra.model.stats.CategoryWatchTime
 import com.github.andreyasadchy.xtra.model.stats.HourlyWatchTime
@@ -163,6 +164,7 @@ class StatsFragment : Fragment(R.layout.fragment_stats), Scrollable {
 
         with(binding) {
             toolbar.setupWithNavController(navController, appBarConfiguration)
+            MainAccountButton.install(this@StatsFragment, toolbar)
             toolbar.menu.findItem(R.id.login).title = if (isLoggedIn) getString(R.string.log_out) else getString(R.string.log_in)
             toolbar.setOnMenuItemClickListener { menuItem ->
                 when (menuItem.itemId) {
