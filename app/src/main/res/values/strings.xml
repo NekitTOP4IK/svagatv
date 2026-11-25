@@ -1019,6 +1019,93 @@
     <string name="svaga_reconnect_action" tools:ignore="MissingTranslation">Reconnect</string>
     <string name="svaga_account_reconnect_summary" tools:ignore="MissingTranslation">Session expired. Tap to reconnect</string>
     <string name="svaga_advanced_category" tools:ignore="MissingTranslation">Advanced</string>
+    <string name="svaga_hub_title" tools:ignore="MissingTranslation">Viewer Hub</string>
+    <string name="svaga_hub_summary" tools:ignore="MissingTranslation">Nickname style, badge collection and subscriptions</string>
+    <string name="svaga_hub_back" tools:ignore="MissingTranslation">Back</string>
+    <string name="svaga_hub_refresh" tools:ignore="MissingTranslation">Refresh</string>
+    <string name="svaga_hub_open_site" tools:ignore="MissingTranslation">Open on the website</string>
+    <string name="svaga_hub_signed_out_title" tools:ignore="MissingTranslation">Connect SVAGA+</string>
+    <string name="svaga_hub_signed_out_text" tools:ignore="MissingTranslation">Sign in with Twitch to set your nickname style, wear collectible badges and see your subscriptions.</string>
+    <string name="svaga_hub_loading" tools:ignore="MissingTranslation">Loading…</string>
+    <string name="svaga_hub_login" tools:ignore="MissingTranslation">\@%1$s</string>
+    <string name="svaga_hub_tg_linked" tools:ignore="MissingTranslation">Telegram linked</string>
+    <string name="svaga_hub_tg_not_linked" tools:ignore="MissingTranslation">Telegram not linked</string>
+    <string name="svaga_hub_offline_title" tools:ignore="MissingTranslation">No connection to SVAGA+</string>
+    <string name="svaga_hub_offline_text" tools:ignore="MissingTranslation">Showing what was loaded before.</string>
+    <string name="svaga_hub_tab_style" tools:ignore="MissingTranslation">Nickname</string>
+    <string name="svaga_hub_tab_collection" tools:ignore="MissingTranslation">Collection</string>
+    <string name="svaga_hub_tab_subscriptions" tools:ignore="MissingTranslation">Subscriptions</string>
+    <string name="svaga_style_preview_chat" tools:ignore="MissingTranslation">In chat</string>
+    <string name="svaga_style_preview_overlay" tools:ignore="MissingTranslation">Over video</string>
+    <string name="svaga_style_preview_message" tools:ignore="MissingTranslation">Hi! Wow, what a nice colour! Kappa</string>
+    <string name="svaga_style_section_color" tools:ignore="MissingTranslation">Nickname colour</string>
+    <string name="svaga_style_mode_none" tools:ignore="MissingTranslation">None</string>
+    <string name="svaga_style_mode_color" tools:ignore="MissingTranslation">Colour</string>
+    <string name="svaga_style_mode_gradient" tools:ignore="MissingTranslation">Gradient</string>
+    <string name="svaga_style_mode_preset" tools:ignore="MissingTranslation">Preset</string>
+    <string name="svaga_style_hex" tools:ignore="MissingTranslation">HEX colour</string>
+    <string name="svaga_style_raw_gradient" tools:ignore="MissingTranslation">This gradient was made on the website. Changing it here starts a new one.</string>
+    <string name="svaga_style_gradient_linear" tools:ignore="MissingTranslation">Linear</string>
+    <string name="svaga_style_gradient_radial" tools:ignore="MissingTranslation">Radial</string>
+    <string name="svaga_style_angle" tools:ignore="MissingTranslation">%1$d°</string>
+    <string name="svaga_style_add_stop" tools:ignore="MissingTranslation">Add colour</string>
+    <string name="svaga_style_stop" tools:ignore="MissingTranslation">Colour %1$d</string>
+    <string name="svaga_style_remove_stop" tools:ignore="MissingTranslation">Remove colour</string>
+    <string name="svaga_style_section_effects" tools:ignore="MissingTranslation">Outline and glow</string>
+    <string name="svaga_style_stroke" tools:ignore="MissingTranslation">Outline</string>
+    <string name="svaga_style_glow" tools:ignore="MissingTranslation">Glow</string>
+    <string name="svaga_style_effects_preset" tools:ignore="MissingTranslation">Presets come with their own look: outline and glow are off.</string>
+    <string name="svaga_style_section_font" tools:ignore="MissingTranslation">Nickname font</string>
+    <string name="svaga_style_font_default" tools:ignore="MissingTranslation">Default</string>
+    <string name="svaga_style_section_slots" tools:ignore="MissingTranslation">My colours</string>
+    <string name="svaga_style_slots_hint" tools:ignore="MissingTranslation">Tap a slot to apply it, tap + to save the current colour, hold to overwrite or delete.</string>
+    <string name="svaga_style_slot" tools:ignore="MissingTranslation">Slot %1$d</string>
+    <string name="svaga_style_slot_overwrite" tools:ignore="MissingTranslation">Overwrite with current</string>
+    <string name="svaga_style_slot_delete" tools:ignore="MissingTranslation">Delete</string>
+    <string name="svaga_style_reset" tools:ignore="MissingTranslation">Reset</string>
+    <string name="svaga_style_discard" tools:ignore="MissingTranslation">Undo changes</string>
+    <string name="svaga_style_save" tools:ignore="MissingTranslation">Save</string>
+    <string name="svaga_style_saving" tools:ignore="MissingTranslation">Saving…</string>
+    <string name="svaga_style_unsaved" tools:ignore="MissingTranslation">Unsaved changes</string>
+    <string name="svaga_style_not_set" tools:ignore="MissingTranslation">Twitch colour is used on this channel</string>
+    <string name="svaga_style_saved_state" tools:ignore="MissingTranslation">Saved</string>
+    <string name="svaga_style_clear_title" tools:ignore="MissingTranslation">Reset nickname style?</string>
+    <string name="svaga_style_clear_message" tools:ignore="MissingTranslation">Your saved style on %1$s is deleted and chat shows your Twitch colour again.</string>
+    <string name="svaga_style_clear_confirm" tools:ignore="MissingTranslation">Reset</string>
+    <string name="svaga_style_empty_tg_title" tools:ignore="MissingTranslation">Telegram is needed</string>
+    <string name="svaga_style_empty_tg_text" tools:ignore="MissingTranslation">SVAGA+ subscriptions are tied to Telegram. Link it to style your nickname.</string>
+    <string name="svaga_style_empty_channels_title" tools:ignore="MissingTranslation">No active subscriptions</string>
+    <string name="svaga_style_empty_channels_text" tools:ignore="MissingTranslation">Nickname style is set per channel where you have a SVAGA+ subscription.</string>
+    <string name="svaga_style_banned" tools:ignore="MissingTranslation">Nickname styles are not available for your account.</string>
+    <string name="svaga_style_disabled" tools:ignore="MissingTranslation">The streamer turned nickname styles off on %1$s.</string>
+    <string name="svaga_style_locked_saved" tools:ignore="MissingTranslation">Not shown in chat yet: %1$s</string>
+    <string name="svaga_style_lock_closed" tools:ignore="MissingTranslation">closed by the streamer</string>
+    <string name="svaga_style_lock_months" tools:ignore="MissingTranslation">from month %1$d of subscription (you have %2$d)</string>
+    <string name="svaga_style_no_presets" tools:ignore="MissingTranslation">No presets yet</string>
+    <string name="svaga_collection_empty" tools:ignore="MissingTranslation">Your collection is empty. Collectible badges are given for events and activities on channels.</string>
+    <string name="svaga_collection_all" tools:ignore="MissingTranslation">All badges</string>
+    <string name="svaga_collection_none_title" tools:ignore="MissingTranslation">No badge</string>
+    <string name="svaga_collection_none_text" tools:ignore="MissingTranslation">Nothing extra next to your nickname.</string>
+    <string name="svaga_collection_granted" tools:ignore="MissingTranslation">Received %1$s</string>
+    <string name="svaga_collection_wearing_none" tools:ignore="MissingTranslation">Nothing worn</string>
+    <string name="svaga_collection_take_off" tools:ignore="MissingTranslation">Take off badge</string>
+    <string name="svaga_collection_wearing" tools:ignore="MissingTranslation">Worn</string>
+    <string name="svaga_collection_wear" tools:ignore="MissingTranslation">Wear</string>
+    <string name="svaga_collection_worn_tag" tools:ignore="MissingTranslation">Worn</string>
+    <string name="svaga_collection_taken_off" tools:ignore="MissingTranslation">Badge taken off</string>
+    <string name="svaga_collection_saved" tools:ignore="MissingTranslation">Badge is now shown next to your nickname</string>
+    <string name="svaga_subs_empty" tools:ignore="MissingTranslation">No SVAGA+ subscriptions yet.</string>
+    <string name="svaga_subs_banned" tools:ignore="MissingTranslation">Blocked</string>
+    <string name="svaga_subs_inactive" tools:ignore="MissingTranslation">Inactive</string>
+    <string name="svaga_subs_active" tools:ignore="MissingTranslation">Active</string>
+    <string name="svaga_subs_streak" tools:ignore="MissingTranslation">Streak</string>
+    <string name="svaga_subs_tenure" tools:ignore="MissingTranslation">Tenure</string>
+    <string name="svaga_subs_since" tools:ignore="MissingTranslation">since %1$s</string>
+    <string name="svaga_subs_renewal" tools:ignore="MissingTranslation">Renewal</string>
+    <string name="svaga_subs_credits" tools:ignore="MissingTranslation">Scheduled gifts: %1$d (%2$s)</string>
+    <string name="svaga_subs_tier_max" tools:ignore="MissingTranslation">Top badge reached</string>
+    <string name="svaga_subs_tier_next" tools:ignore="MissingTranslation">Next badge in %1$s</string>
+    <string name="svaga_subs_tier_months" tools:ignore="MissingTranslation">%1$d mo</string>
     <string name="svaga_tg_title" tools:ignore="MissingTranslation">Link Telegram</string>
     <string name="svaga_tg_offer" tools:ignore="MissingTranslation">Connected as @%1$s. Link Telegram so Svaga+ can see your subscriptions and apply your nickname style.</string>
     <string name="svaga_tg_link_action" tools:ignore="MissingTranslation">Link Telegram</string>

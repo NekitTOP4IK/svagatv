@@ -37,7 +37,8 @@ class SvagaPlusApi @Inject constructor(
     baseOkHttpClient: OkHttpClient,
     private val json: Json,
 ) {
-    private val httpClient: OkHttpClient = baseOkHttpClient.newBuilder()
+    /** Shared with [SvagaViewerApi]: same timeouts and debug interceptors. */
+    internal val httpClient: OkHttpClient = baseOkHttpClient.newBuilder()
         .connectTimeout(8, TimeUnit.SECONDS)
         .readTimeout(10, TimeUnit.SECONDS)
         .writeTimeout(8, TimeUnit.SECONDS)

@@ -1,0 +1,135 @@
+package com.github.andreyasadchy.xtra.svagaplus
+
+import java.util.Locale
+import kotlin.math.roundToInt
+
+/**
+ * Builds the nickname CSS the same way the server's `_build_name_css` and
+ * `build_name_effect_css` do, so the hub preview runs through the exact parser and
+ * spans the chat uses for `name_css`. Fonts are applied separately as a span.
+ */
+object SvagaStyleCss {
+
+    fun build(
+        color: String? = null,
+        gradient: String? = null,
+        presetCss: String? = null,
+        effects: SvagaNameEffects? = null,
+    ): String = buildString {
+        when {
+            !presetCss.isNullOrBlank() -> append(presetCss.trim()).append(if (presetCss.trim().endsWith(";")) "" else ";")
+            !gradient.isNullOrBlank() -> append("background: ").append(gradient.trim())
+                .append("; -webkit-background-clip: text; -webkit-text-fill-color: transparent;")
+            !color.isNullOrBlank() -> append("color: ").append(color.trim()).append(";")
+        }
+        // Official presets drop effects on the server; the editor locks them too.
+        if (presetCss.isNullOrBlank()) {
+            val filter = effectFilters(effects)
+            if (filter.isNotEmpty()) append(" filter: ").append(filter).append(";")
+        }
+    }.trim()
+
+    fun effectFilters(effects: SvagaNameEffects?): String {
+        if (effects == null) return ""
+        val parts = mutableListOf<String>()
+        if (effects.hasStroke) {
+            val w = number(effects.strokeWidth!!) + "px"
+            val c = effects.strokeColor!!
+            parts += "drop-shadow($w 0 0 $c)"
+            parts += "drop-shadow(-$w 0 0 $c)"
+            parts += "drop-shadow(0 $w 0 $c)"
+            parts += "drop-shadow(0 -$w 0 $c)"
+        }
+        if (effects.hasGlow) {
+            parts += "drop-shadow(0 0 ${number(effects.glowBlur!!)}px ${effects.glowColor})"
+        }
+        return parts.joinToString(" ")
+    }
+
+    /** Like Python's `{:g}` for the small values used here: 1.0 -> "1", 0.25 -> "0.25". */
+    fun number(value: Float): String {
+        val rounded = (value * 100f).roundToInt() / 100f
+        return if (rounded == rounded.toInt().toFloat()) rounded.toInt().toString()
+        else String.format(Locale.US, "%.2f", rounded).trimEnd('0').trimEnd('.')
+    }
+
+    // region colours
+
+    private val HEX6 = Regex("^#[0-9a-fA-F]{6}$")
+
+    fun isHexColor(value: String?): Boolean = value != null && HEX6.matches(value)
+
+    /** `#rrggbb` (lower case) from an opaque ARGB int; alpha is dropped as the server wants. */
+    fun hex(argb: Int): String = String.format(Locale.US, "#%06x", argb and 0xFFFFFF)
+
+    /** ARGB from `#rrggbb` / `#rgb`, or null. Kept free of android.graphics for unit tests. */
+    fun parseHex(value: String?): Int? {
+        val v = value?.trim()?.removePrefix("#") ?: return null
+        val full = when (v.length) {
+            3 -> v.map { "$it$it" }.joinToString("")
+            6 -> v
+            else -> return null
+        }
+        return full.toLongOrNull(16)?.let { (0xFF000000 or it).toInt() }
+    }
+
+    // endregion
+}
+
+/** An editable two-to-four stop linear or radial gradient. */
+data class SvagaGradientSpec(
+    val radial: Boolean = false,
+    val angle: Int = 90,
+    val stops: List<Stop> = listOf(Stop("#9146ff", 0f), Stop("#00c8ff", 100f)),
+) {
+    data class Stop(val color: String, val position: Float)
+
+    fun toCss(): String {
+        val body = stops.joinToString(", ") { "${it.color} ${SvagaStyleCss.number(it.position)}%" }
+        return if (radial) "radial-gradient(circle, $body)" else "linear-gradient(${angle}deg, $body)"
+    }
+
+    companion object {
+        const val MAX_STOPS = 4
+        const val MIN_STOPS = 2
+
+        private val STOP = Regex("""^\s*(#[0-9a-fA-F]{6}|#[0-9a-fA-F]{3})\s*(-?\d+(?:\.\d+)?)?%?\s*$""")
+        private val ANGLE = Regex("""^\s*(-?\d+(?:\.\d+)?)deg\s*$""")
+
+        /**
+         * Reads gradients the editor itself writes (hex stops with % positions, `Ndeg` or
+         * radial). Anything richer (conic, rgba, `to right`) returns null so the editor can
+         * offer to start a new gradient instead of silently rewriting it.
+         */
+        fun parse(css: String?): SvagaGradientSpec? {
+            val value = css?.trim() ?: return null
+            val radial = when {
+                value.startsWith("linear-gradient(", ignoreCase = true) -> false
+                value.startsWith("radial-gradient(", ignoreCase = true) -> true
+                else -> return null
+            }
+            if (!value.endsWith(")")) return null
+            val inner = value.substring(value.indexOf('(') + 1, value.length - 1)
+            val parts = inner.split(',').map { it.trim() }.toMutableList()
+            if (parts.isEmpty()) return null
+            var angle = 180
+            if (radial) {
+                if (!parts.first().startsWith("#")) parts.removeAt(0)
+            } else {
+                ANGLE.matchEntire(parts.first())?.let {
+                    angle = it.groupValues[1].toFloat().roundToInt()
+                    parts.removeAt(0)
+                }
+            }
+            if (parts.size !in MIN_STOPS..MAX_STOPS) return null
+            val raw = parts.map { STOP.matchEntire(it) ?: return null }
+            val stops = raw.mapIndexed { index, match ->
+                val color = SvagaStyleCss.parseHex(match.groupValues[1])?.let(SvagaStyleCss::hex) ?: return null
+                val position = match.groupValues[2].toFloatOrNull()
+                    ?: (index * 100f / (raw.size - 1))
+                Stop(color, position.coerceIn(0f, 100f))
+            }
+            return SvagaGradientSpec(radial = radial, angle = ((angle % 360) + 360) % 360, stops = stops)
+        }
+    }
+}

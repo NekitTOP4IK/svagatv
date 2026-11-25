@@ -26,6 +26,7 @@ import com.github.andreyasadchy.xtra.svagaplus.SvagaAuthManager
 import com.github.andreyasadchy.xtra.svagaplus.SvagaBackendSwitcher
 import com.github.andreyasadchy.xtra.svagaplus.SvagaPlusApi
 import com.github.andreyasadchy.xtra.svagaplus.SvagaWebSession
+import com.github.andreyasadchy.xtra.ui.svaga.SvagaHubActivity
 import com.github.andreyasadchy.xtra.util.getAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.collectLatest
@@ -49,6 +50,11 @@ class SvagaSettingsFragment : MaterialPreferenceFragment() {
 
         findPreference<Preference>("svaga_account_status")?.setOnPreferenceClickListener {
             SvagaAuthDialog.showOnce(childFragmentManager)
+            true
+        }
+
+        findPreference<Preference>("svaga_hub")?.setOnPreferenceClickListener {
+            startActivity(SvagaHubActivity.intent(requireContext()))
             true
         }
 
@@ -117,6 +123,7 @@ class SvagaSettingsFragment : MaterialPreferenceFragment() {
                 authManager.account.collectLatest { account ->
                     val statusPref = findPreference<Preference>("svaga_account_status")
                     val logoutPref = findPreference<Preference>("svaga_account_logout")
+                    findPreference<Preference>("svaga_hub")?.isVisible = account != null && account.twitchLogin.isNotBlank()
                     findPreference<Preference>("svaga_tg_banner")?.isVisible =
                         account != null && account.twitchLogin.isNotBlank() && !account.telegramLinked
                     if (account != null && account.twitchLogin.isNotBlank()) {

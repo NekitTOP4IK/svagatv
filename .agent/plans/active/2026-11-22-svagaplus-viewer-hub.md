@@ -272,6 +272,23 @@ Human QA required for step 2 (Telegram linking):
 - [ ] Sign out, then link again: the site does not reuse the old site token
 - [ ] Dark and light app themes: banner and site page readable
 
+Human QA required for the Viewer Hub (step 3 first pass):
+
+- [ ] Settings -> Svaga+ -> "Центр зрителя" opens; signed out shows Connect
+- [ ] Not linked to Telegram: red banner and empty Style/Subscriptions with
+      "Привязать Telegram"; after linking the tabs fill without reopening
+- [ ] Style: switch channels; colour picker, hex, palette; gradient stops,
+      angle, radial; preset list; outline/glow; fonts render in their face
+- [ ] Preview equals chat: after Save the nickname in a live chat on that
+      channel looks the same (normal chat and floating chat over video)
+- [ ] Locked parts are disabled with "с N-го месяца"; saved-but-locked parts
+      show "В чате сейчас не видно"; colour-banned account cannot edit
+- [ ] Save 429 shows the 20/hour message; Undo restores; Reset deletes
+- [ ] Slots: tap empty saves current, tap filled applies, hold -> overwrite/delete
+- [ ] Collection: wear and take off a badge; chat shows it
+- [ ] Subscriptions: streak, tenure, renewal, tier progress, gifts
+- [ ] Rotate, dark/light theme, phone and tablet widths, back navigation
+
 Human QA required for the player debug panel (debug build):
 
 - [ ] Live, VoD and clip: ⋮ -> "Отладка" opens the panel; values update;
@@ -415,6 +432,25 @@ Human QA completed:
   every 500 ms. Checks: `assembleDebug`, `lintDebug` (0 errors), new
   `PlayerDebugFormattingTest` (5) and Svaga+ tests pass. Not yet exercised on
   the phone (it was locked during the install).
+
+- 2026-11-25: Step 3 first pass on `dev`: Viewer Hub as its own
+  `SvagaHubActivity` (reachable from Settings -> Svaga+ -> "Центр зрителя";
+  the avatar button will open it too), so neither navigation graph changes.
+  Data: `SvagaViewerApi` (shares `SvagaPlusApi.httpClient`), pure
+  `SvagaViewerParsers`, `SvagaViewerRepository` (parallel load of channels,
+  presets, fonts, slots, collection, subscriptions, credits; 401/422 ->
+  reconnect; local update after PUT because the server does not echo
+  colours). Tabs: Style (per-channel editor: none/colour/gradient/preset,
+  HSV picker + hex + palette, 2-4 stop linear/radial gradient, presets
+  rendered with their CSS, outline/glow, fonts rendered in their typeface,
+  10 colour slots, explicit Save/Undo/Reset; previews in chat and over
+  video via `SvagaStyleCss` -> `SvagaCssStyleParser` -> `NamePaintSpan`, the
+  chat path; unlocks, colour ban and streamer-disabled gates with the
+  website's wording), Collection (wear / take off, rarity), Subscriptions
+  (streak, tenure, renewal, tier progress, scheduled gifts). Social rating
+  tab (3d), conic-gradient in the chat parser and a disk cache are still to
+  do. Checks: `assembleDebug`, `lintDebug` (0 errors), new
+  `SvagaViewerHubTest` (7). Not yet used on the phone (it was locked).
 
 ## Decisions
 
