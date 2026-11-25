@@ -8,6 +8,10 @@ data class ChannelPointRewardOption(
     val prompt: String?,
     val requiresInput: Boolean,
     val available: Boolean,
+    /** Reward icon (custom image, else Twitch's default for the reward); display only. */
+    val imageUrl: String? = null,
+    /** Reward tile colour as Twitch sends it (`#RRGGBB`); display only. */
+    val backgroundColor: String? = null,
 )
 
 data class ChannelPointRewardCatalog(val balance: Int, val rewards: List<ChannelPointRewardOption>)

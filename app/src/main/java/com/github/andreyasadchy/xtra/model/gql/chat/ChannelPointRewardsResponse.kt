@@ -24,7 +24,11 @@ class ChannelPointRewardsResponse(val errors: List<Error>? = null, val data: Dat
         val isEnabled: Boolean? = null,
         val isPaused: Boolean? = null,
         val isInStock: Boolean? = null,
+        val backgroundColor: String? = null,
+        val image: Image? = null,
+        val defaultImage: Image? = null,
     )
+    @Serializable class Image(val url: String? = null, val url2x: String? = null, val url4x: String? = null)
 
     fun catalog(): ChannelPointRewardCatalog? {
         if (!errors.isNullOrEmpty()) return null
@@ -41,6 +45,8 @@ class ChannelPointRewardsResponse(val errors: List<Error>? = null, val data: Dat
                 id, title, cost, reward.prompt, reward.isUserInputRequired == true,
                 // Missing availability/input fields cannot authorize spending.
                 reward.isEnabled == true && reward.isPaused == false && reward.isInStock == true && reward.isUserInputRequired != null,
+                imageUrl = (reward.image ?: reward.defaultImage)?.let { it.url4x ?: it.url2x ?: it.url },
+                backgroundColor = reward.backgroundColor,
             )
         }.groupBy { it.id }.values.map { duplicates ->
             if (duplicates.size == 1) duplicates.single() else duplicates.first().copy(available = false)

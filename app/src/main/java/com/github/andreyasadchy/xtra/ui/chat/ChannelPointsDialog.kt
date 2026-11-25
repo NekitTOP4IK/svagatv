@@ -2,14 +2,25 @@ package com.github.andreyasadchy.xtra.ui.chat
 
 import android.app.Dialog
 import android.content.DialogInterface
+import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.os.Bundle
+import android.text.TextUtils
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.ImageView
 import android.widget.LinearLayout
-import androidx.appcompat.app.AlertDialog
+import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
+import androidx.core.graphics.ColorUtils
+import androidx.core.graphics.toColorInt
 import androidx.core.view.isVisible
 import androidx.core.widget.addTextChangedListener
-import androidx.fragment.app.DialogFragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -17,60 +28,72 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.github.andreyasadchy.xtra.R
 import com.github.andreyasadchy.xtra.databinding.DialogChannelPointRewardsBinding
 import com.github.andreyasadchy.xtra.model.ui.ChannelPointRewardCatalog
-import com.github.andreyasadchy.xtra.util.getAlertDialogBuilder
-import com.google.android.material.button.MaterialButton
+import com.github.andreyasadchy.xtra.model.ui.ChannelPointRewardOption
+import com.github.andreyasadchy.xtra.ui.login.LoginActivity
+import com.github.andreyasadchy.xtra.ui.main.MainActivity
+import com.github.andreyasadchy.xtra.ui.svaga.SvagaHubUi
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import com.google.android.material.card.MaterialCardView
+import com.google.android.material.color.MaterialColors
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import javax.inject.Inject
-import kotlin.math.roundToInt
 
-/** Focused custom-reward flow adapted from thiscallnet/Xtra fbffe56. */
+/**
+ * Channel Points rewards as a sheet: balance, a grid of reward tiles in their Twitch
+ * colours and icons, and an explicit cost-labelled confirmation. Spending logic lives in
+ * [ChannelPointRewardsViewModel] (adapted from thiscallnet/Xtra fbffe56) and is unchanged.
+ */
 @AndroidEntryPoint
-class ChannelPointsDialog : DialogFragment() {
+class ChannelPointsDialog : BottomSheetDialogFragment() {
     @Inject lateinit var sessions: ChannelPointRewardsSessionProvider
     private val viewModel: ChannelPointRewardsViewModel by viewModels({ requireParentFragment() })
     private var binding: DialogChannelPointRewardsBinding? = null
     private var renderedCatalog: ChannelPointRewardCatalog? = null
     private var renderedBlockedIds: Set<String> = emptySet()
+    private var renderedBusy: Boolean? = null
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        // A dialog-only fragment has no Fragment view lifecycle owner. Install one
-        // fragment-owned collector; each STARTED interval renders the current binding.
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
+    private val backWhileConfirming = object : OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() {
+            if (!viewModel.state.value.sending) viewModel.cancelSelection()
+        }
+    }
+
+    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog =
+        (super.onCreateDialog(savedInstanceState) as BottomSheetDialog).apply {
+            behavior.state = BottomSheetBehavior.STATE_EXPANDED
+            behavior.skipCollapsed = true
+            onBackPressedDispatcher.addCallback(this@ChannelPointsDialog, backWhileConfirming)
+            window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
+
+    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
+        val content = DialogChannelPointRewardsBinding.inflate(inflater, container, false)
+        binding = content
+        content.channel.text = requireArguments().getString(CHANNEL_LOGIN)
+        content.input.addTextChangedListener { viewModel.inputChanged(it?.toString().orEmpty()) }
+        content.refresh.setOnClickListener { viewModel.refresh(session()) }
+        content.spend.setOnClickListener { viewModel.confirm(session()) }
+        content.cancel.setOnClickListener {
+            if (!viewModel.state.value.sending) viewModel.cancelSelection()
+        }
+        return content.root
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.state.collect { render(it) }
             }
         }
     }
 
-    override fun onCreateDialog(savedInstanceState: Bundle?): Dialog {
-        val content = DialogChannelPointRewardsBinding.inflate(layoutInflater)
-        binding = content
-        content.input.addTextChangedListener { viewModel.inputChanged(it?.toString().orEmpty()) }
-        return requireContext().getAlertDialogBuilder()
-            .setTitle(R.string.channel_rewards_title)
-            .setView(content.root)
-            .setPositiveButton(R.string.channel_rewards_redeem, null)
-            .setNeutralButton(R.string.channel_rewards_refresh, null)
-            .setNegativeButton(R.string.close, null)
-            .create()
-    }
-
     override fun onStart() {
         super.onStart()
-        val alert = dialog as AlertDialog
-        alert.window?.let {
-            val metrics = resources.displayMetrics
-            it.setLayout((metrics.widthPixels * .94f).roundToInt().coerceAtMost((640 * metrics.density).roundToInt()), (metrics.heightPixels * .8f).roundToInt())
-            it.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
-        }
-        alert.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { viewModel.confirm(session()) }
-        alert.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { viewModel.refresh(session()) }
-        alert.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener {
-            if (viewModel.state.value.selected != null && !viewModel.state.value.sending) viewModel.cancelSelection() else dismiss()
-        }
         viewModel.open(session())
     }
 
@@ -78,17 +101,56 @@ class ChannelPointsDialog : DialogFragment() {
 
     private fun render(state: ChannelPointRewardsState) {
         val binding = binding ?: return
-        val alert = dialog as? AlertDialog ?: return
         val number = NumberFormat.getIntegerInstance()
         val catalog = state.catalog
-        binding.balance.text = state.catalog?.let { getString(R.string.channel_rewards_balance, number.format(it.balance)) }.orEmpty()
-        binding.balance.isVisible = state.catalog != null
+        val reward = state.selected
+        backWhileConfirming.isEnabled = reward != null
+        isCancelable = !state.sending
+
+        binding.balance.isVisible = catalog != null
+        binding.balance.text = catalog?.let { getString(R.string.channel_rewards_balance_short, number.format(it.balance)) }
         binding.progress.isVisible = state.busy
+        binding.refresh.isVisible = reward == null
+        binding.refresh.isEnabled = !state.busy
+
+        renderStatus(state)
+
+        binding.details.isVisible = reward != null
+        binding.rewardsScroll.isVisible = reward == null
+        if (reward != null) {
+            binding.detailsCard.setCardBackgroundColor(tileColor(reward))
+            SvagaHubUi.loadImage(binding.detailsImage, reward.imageUrl)
+            binding.detailsTitle.text = reward.title
+            binding.detailsCost.text = getString(R.string.channel_rewards_points, number.format(reward.cost))
+            binding.summary.text = listOfNotNull(
+                reward.prompt?.takeIf { it.isNotBlank() },
+                catalog?.let { getString(R.string.channel_rewards_after, number.format((it.balance - reward.cost).coerceAtLeast(0))) },
+            ).joinToString("\n\n")
+            binding.summary.isVisible = binding.summary.text.isNotEmpty()
+            binding.inputLayout.isVisible = reward.requiresInput
+            binding.input.isEnabled = !state.busy
+            if (binding.input.text?.toString() != state.input) binding.input.setText(state.input)
+            binding.inputLayout.error = if (state.notice == RewardNotice.INPUT_REQUIRED) getString(R.string.channel_rewards_input_required) else null
+            binding.spend.text = getString(R.string.channel_rewards_spend, number.format(reward.cost))
+            binding.spend.isEnabled = !state.busy && (!reward.requiresInput || state.input.isNotBlank())
+            binding.cancel.isEnabled = !state.sending
+        }
+
+        if (renderedCatalog != catalog || renderedBlockedIds != state.blockedRewardIds || renderedBusy != state.busy) {
+            renderedCatalog = catalog
+            renderedBlockedIds = state.blockedRewardIds
+            renderedBusy = state.busy
+            renderGrid(binding, catalog, state)
+        }
+    }
+
+    private fun renderStatus(state: ChannelPointRewardsState) {
+        val binding = binding ?: return
         val status = when (state.notice) {
             RewardNotice.LOGIN -> R.string.channel_rewards_login
             RewardNotice.LOAD_FAILED -> R.string.channel_rewards_load_failed
             RewardNotice.UNAVAILABLE -> R.string.channel_rewards_unavailable
-            RewardNotice.INPUT_REQUIRED -> R.string.channel_rewards_input_required
+            RewardNotice.INPUT_REQUIRED -> null
             RewardNotice.INSUFFICIENT -> R.string.channel_rewards_insufficient
             RewardNotice.CHANGED -> R.string.channel_rewards_changed
             RewardNotice.REJECTED -> R.string.channel_rewards_rejected
@@ -96,63 +158,124 @@ class ChannelPointsDialog : DialogFragment() {
             RewardNotice.SUCCESS -> R.string.channel_rewards_success
             null -> when {
                 state.sending -> R.string.channel_rewards_sending
-                state.busy -> R.string.channel_rewards_loading
+                state.busy && state.catalog == null -> R.string.channel_rewards_loading
                 state.catalog?.rewards?.isEmpty() == true -> R.string.channel_rewards_empty
                 else -> null
             }
         }
-        binding.status.isVisible = status != null
-        binding.status.text = status?.let { getString(it) }.orEmpty()
-        val reward = state.selected
-        binding.details.isVisible = reward != null
-        binding.rewards.isVisible = reward == null
-        if (reward != null) {
-            binding.summary.text = listOfNotNull(
-                getString(R.string.channel_rewards_confirm, number.format(reward.cost), reward.title),
-                reward.prompt?.takeIf { it.isNotBlank() },
-            ).joinToString("\n\n")
-            binding.inputLayout.isVisible = reward.requiresInput
-            binding.input.isEnabled = !state.busy
-            if (binding.input.text?.toString() != state.input) binding.input.setText(state.input)
-            binding.inputLayout.error = if (state.notice == RewardNotice.INPUT_REQUIRED) getString(R.string.channel_rewards_input_required) else null
+        val tone = when (state.notice) {
+            RewardNotice.SUCCESS -> Tone.GOOD
+            RewardNotice.LOGIN, RewardNotice.LOAD_FAILED, RewardNotice.REJECTED, RewardNotice.UNKNOWN, RewardNotice.CHANGED -> Tone.BAD
+            else -> Tone.NEUTRAL
         }
-        if (renderedCatalog != state.catalog || renderedBlockedIds != state.blockedRewardIds) {
-            renderedCatalog = state.catalog
-            renderedBlockedIds = state.blockedRewardIds
-            binding.rewards.removeAllViews()
-            catalog?.rewards?.forEach { option ->
-                val disabledReason = when {
-                    option.id in state.blockedRewardIds -> getString(R.string.channel_rewards_check_twitch)
-                    !option.available -> getString(R.string.channel_rewards_unavailable)
-                    option.cost > catalog.balance -> getString(R.string.channel_rewards_insufficient)
-                    else -> null
+        binding.statusCard.isVisible = status != null
+        binding.status.text = status?.let { getString(it) }
+        val (bg, fg) = when (tone) {
+            Tone.GOOD -> 0x2668D391 to 0xFF68D391.toInt()
+            Tone.BAD -> MaterialColors.getColor(binding.statusCard, com.google.android.material.R.attr.colorErrorContainer) to
+                MaterialColors.getColor(binding.statusCard, com.google.android.material.R.attr.colorOnErrorContainer)
+            Tone.NEUTRAL -> MaterialColors.getColor(binding.statusCard, com.google.android.material.R.attr.colorSurfaceContainerHigh) to
+                MaterialColors.getColor(binding.statusCard, com.google.android.material.R.attr.colorOnSurface)
+        }
+        binding.statusCard.setCardBackgroundColor(bg)
+        binding.status.setTextColor(fg)
+        val loginAction = state.notice == RewardNotice.LOGIN && activity is MainActivity
+        binding.statusAction.isVisible = loginAction || state.notice == RewardNotice.LOAD_FAILED
+        when {
+            loginAction -> {
+                binding.statusAction.setText(R.string.channel_rewards_login_action)
+                binding.statusAction.setOnClickListener {
+                    val main = activity as? MainActivity ?: return@setOnClickListener
+                    main.loginResultLauncher?.launch(Intent(main, LoginActivity::class.java))
+                    dismiss()
                 }
-                val button = MaterialButton(requireContext()).apply {
-                    text = getString(R.string.channel_rewards_option, option.title, number.format(option.cost)) + disabledReason?.let { "\n$it" }.orEmpty()
-                    minHeight = (48 * resources.displayMetrics.density).roundToInt()
-                    isAllCaps = false
-                    isEnabled = disabledReason == null && !state.busy
-                    setOnClickListener { viewModel.select(option) }
-                }
-                binding.rewards.addView(button, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+            }
+            state.notice == RewardNotice.LOAD_FAILED -> {
+                binding.statusAction.setText(R.string.channel_rewards_refresh)
+                binding.statusAction.setOnClickListener { viewModel.refresh(session()) }
             }
         }
-        for (index in 0 until binding.rewards.childCount) {
-            val currentCatalog = catalog ?: continue
-            val option = currentCatalog.rewards.getOrNull(index) ?: continue
-            binding.rewards.getChildAt(index).isEnabled = !state.busy && option.available && option.cost <= currentCatalog.balance && option.id !in state.blockedRewardIds
-        }
-        alert.getButton(AlertDialog.BUTTON_POSITIVE).apply {
-            isVisible = reward != null
-            text = reward?.let { getString(R.string.channel_rewards_spend, number.format(it.cost)) }
-            isEnabled = !state.busy && reward != null && (!reward.requiresInput || state.input.isNotBlank())
-        }
-        alert.getButton(AlertDialog.BUTTON_NEUTRAL).apply {
-            isVisible = reward == null
-            isEnabled = !state.busy
-        }
-        alert.getButton(AlertDialog.BUTTON_NEGATIVE).setText(if (reward != null && !state.sending) android.R.string.cancel else R.string.close)
     }
+
+    private enum class Tone { GOOD, BAD, NEUTRAL }
+
+    private fun renderGrid(binding: DialogChannelPointRewardsBinding, catalog: ChannelPointRewardCatalog?, state: ChannelPointRewardsState) {
+        val container = binding.rewards
+        container.removeAllViews()
+        val rewards = catalog?.rewards ?: return
+        val number = NumberFormat.getIntegerInstance()
+        rewards.chunked(COLUMNS).forEach { rowItems ->
+            val row = LinearLayout(requireContext()).apply { orientation = LinearLayout.HORIZONTAL }
+            rowItems.forEach { option ->
+                val reason = when {
+                    option.id in state.blockedRewardIds -> getString(R.string.channel_rewards_check_twitch)
+                    !option.available -> getString(R.string.channel_rewards_unavailable_short)
+                    option.cost > catalog.balance -> getString(R.string.channel_rewards_insufficient_short)
+                    else -> null
+                }
+                row.addView(tile(option, reason, number, enabled = reason == null && !state.busy), tileParams())
+            }
+            repeat(COLUMNS - rowItems.size) { row.addView(View(requireContext()), tileParams()) }
+            container.addView(row)
+        }
+    }
+
+    private fun tile(option: ChannelPointRewardOption, reason: String?, number: NumberFormat, enabled: Boolean): View {
+        val ctx = requireContext()
+        val card = MaterialCardView(ctx).apply {
+            radius = dp(16).toFloat()
+            cardElevation = 0f
+            strokeWidth = 0
+            setCardBackgroundColor(tileColor(option))
+            alpha = if (reason == null) 1f else 0.45f
+            isEnabled = enabled
+            isClickable = enabled
+            contentDescription = getString(R.string.channel_rewards_option, option.title, number.format(option.cost))
+            setOnClickListener { viewModel.select(option) }
+        }
+        val column = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(10), dp(12), dp(10), dp(10))
+            minimumHeight = dp(132)
+        }
+        val image = ImageView(ctx).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+        SvagaHubUi.loadImage(image, option.imageUrl)
+        column.addView(image, LinearLayout.LayoutParams(dp(40), dp(40)))
+        column.addView(TextView(ctx).apply {
+            text = option.title
+            gravity = Gravity.CENTER
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setPadding(0, dp(8), 0, 0)
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        column.addView(TextView(ctx).apply {
+            text = reason ?: number.format(option.cost)
+            setBackgroundResource(R.drawable.bg_reward_cost)
+            setTextColor(Color.WHITE)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(dp(10), dp(3), dp(10), dp(3))
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+            topMargin = dp(6)
+        })
+        card.addView(column)
+        return card
+    }
+
+    /** Twitch's reward colour, darkened enough that white text stays readable. */
+    private fun tileColor(option: ChannelPointRewardOption): Int {
+        val base = option.backgroundColor?.let { runCatching { it.toColorInt() }.getOrNull() } ?: DEFAULT_TILE
+        val luminance = ColorUtils.calculateLuminance(base)
+        return if (luminance > 0.35) ColorUtils.blendARGB(base, Color.BLACK, ((luminance - 0.35) * 1.6).toFloat().coerceIn(0f, 0.6f)) else base
+    }
+
+    private fun tileParams() = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+        setMargins(dp(4), dp(4), dp(4), dp(4))
+    }
+
+    private fun dp(value: Int) = SvagaHubUi.dp(requireContext(), value)
 
     override fun onDismiss(dialog: DialogInterface) {
         if (activity?.isChangingConfigurations != true) viewModel.cancelSelection()
@@ -163,6 +286,7 @@ class ChannelPointsDialog : DialogFragment() {
         binding = null
         renderedCatalog = null
         renderedBlockedIds = emptySet()
+        renderedBusy = null
         super.onDestroyView()
     }
 
@@ -170,6 +294,8 @@ class ChannelPointsDialog : DialogFragment() {
         const val TAG = "channelPointRewards"
         private const val CHANNEL_ID = "rewardChannelId"
         private const val CHANNEL_LOGIN = "rewardChannelLogin"
+        private const val COLUMNS = 3
+        private val DEFAULT_TILE = 0xFF5C16C5.toInt()
         fun newInstance(channelId: String, channelLogin: String) = ChannelPointsDialog().apply {
             arguments = Bundle().apply { putString(CHANNEL_ID, channelId); putString(CHANNEL_LOGIN, channelLogin) }
         }

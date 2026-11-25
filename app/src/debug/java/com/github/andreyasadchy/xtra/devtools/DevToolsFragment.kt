@@ -1,5 +1,7 @@
 package com.github.andreyasadchy.xtra.devtools
 
+import com.github.andreyasadchy.xtra.util.tokenPrefs
+import com.github.andreyasadchy.xtra.util.C
 import android.os.Bundle
 import android.text.InputType
 import android.util.TypedValue
@@ -69,6 +71,17 @@ class DevToolsFragment : MaterialPreferenceFragment() {
                 toast("Токен испорчен. Нажмите «Проверить токен» или откройте чат")
             }
         }
+
+        // Which Twitch tokens this install holds; Channel Points need the web GQL token.
+        val twitch = screen.category("Twitch-вход")
+        val tokens = requireContext().tokenPrefs()
+        fun has(value: String?) = if (value.isNullOrBlank()) "нет" else "есть"
+        twitch.item("Аккаунт", tokens.getString(C.USERNAME, null)?.let { "@$it (id ${tokens.getString(C.USER_ID, null)})" } ?: "вход не выполнен")
+        twitch.item(
+            "Токены",
+            "Helix: ${has(tokens.getString(C.TOKEN, null))} · GQL: ${has(tokens.getString(C.GQL_TOKEN2, null))} · " +
+                "веб GQL (награды): ${has(tokens.getString(C.GQL_TOKEN_WEB, null))} · integrity-заголовки: ${has(tokens.getString(C.GQL_HEADERS, null))}",
+        )
 
         val web = screen.category("WebView")
         web.item("Очистить cookie Twitch", "Следующий вход в Свагу+ спросит пароль Twitch") {

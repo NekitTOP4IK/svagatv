@@ -935,7 +935,7 @@
     <string name="channel_rewards_loading" tools:ignore="MissingTranslation">Loading rewards…</string>
     <string name="channel_rewards_sending" tools:ignore="MissingTranslation">Redeeming… Closing this window will not cancel a submitted request.</string>
     <string name="channel_rewards_balance" tools:ignore="MissingTranslation">Balance: %1$s points</string>
-    <string name="channel_rewards_login" tools:ignore="MissingTranslation">Sign in with a Twitch web account to redeem rewards. A chat-only or Helix login cannot redeem Channel Points.</string>
+    <string name="channel_rewards_login" tools:ignore="MissingTranslation">Rewards need a Twitch sign-in through twitch.tv. You signed in another way (phone code or chat-only), and Twitch does not let that spend Channel Points.</string>
     <string name="channel_rewards_load_failed" tools:ignore="MissingTranslation">Rewards could not be loaded. Refresh to try again. No redemption was submitted.</string>
     <string name="channel_rewards_unavailable" tools:ignore="MissingTranslation">This reward is currently unavailable.</string>
     <string name="channel_rewards_input_required" tools:ignore="MissingTranslation">Enter a message for this reward.</string>
@@ -943,13 +943,19 @@
     <string name="channel_rewards_changed" tools:ignore="MissingTranslation">This reward changed. Review its current details before confirming again.</string>
     <string name="channel_rewards_rejected" tools:ignore="MissingTranslation">Twitch rejected this redemption. Refresh rewards and check your account before trying again.</string>
     <string name="channel_rewards_unknown" tools:ignore="MissingTranslation">Twitch did not confirm the outcome. Points may have been spent. Check your redemptions on Twitch; this reward will not be retried from this chat.</string>
-    <string name="channel_rewards_success" tools:ignore="MissingTranslation">Reward redeemed. Refresh to see your updated balance.</string>
+    <string name="channel_rewards_success" tools:ignore="MissingTranslation">Reward redeemed.</string>
     <string name="channel_rewards_empty" tools:ignore="MissingTranslation">This channel has no custom rewards available.</string>
     <string name="channel_rewards_confirm" tools:ignore="MissingTranslation">Spend %1$s Channel Points to redeem “%2$s”?</string>
-    <string name="channel_rewards_spend" tools:ignore="MissingTranslation">Spend %1$s points</string>
+    <string name="channel_rewards_spend" tools:ignore="MissingTranslation">Spend %1$s</string>
     <string name="channel_rewards_option" tools:ignore="MissingTranslation">%1$s · %2$s points</string>
     <string name="channel_rewards_text_input" tools:ignore="MissingTranslation">Message for this reward (required)</string>
     <string name="channel_rewards_check_twitch" tools:ignore="MissingTranslation">Check the previous redemption on Twitch.</string>
+    <string name="channel_rewards_balance_short" tools:ignore="MissingTranslation">%1$s</string>
+    <string name="channel_rewards_points" tools:ignore="MissingTranslation">%1$s points</string>
+    <string name="channel_rewards_after" tools:ignore="MissingTranslation">%1$s points left after this.</string>
+    <string name="channel_rewards_login_action" tools:ignore="MissingTranslation">Sign in via twitch.tv</string>
+    <string name="channel_rewards_unavailable_short" tools:ignore="MissingTranslation">Unavailable</string>
+    <string name="channel_rewards_insufficient_short" tools:ignore="MissingTranslation">Not enough</string>
     <string name="device_code_phone" tools:ignore="MissingTranslation">Sign in with your phone</string>
     <string name="device_code_instructions" tools:ignore="MissingTranslation">Scan this code with another device, or open twitch.tv/activate in a browser and enter the code. Authorize the device, then choose Check sign-in.</string>
     <string name="device_code_qr" tools:ignore="MissingTranslation">QR code for Twitch device activation. You can also enter the displayed code at twitch.tv/activate.</string>
@@ -1019,7 +1025,8 @@
     <string name="svaga_reconnect_action" tools:ignore="MissingTranslation">Reconnect</string>
     <string name="svaga_account_reconnect_summary" tools:ignore="MissingTranslation">Session expired. Tap to reconnect</string>
     <string name="svaga_advanced_category" tools:ignore="MissingTranslation">Advanced</string>
-    <string name="account_button" tools:ignore="MissingTranslation">Account</string>
+    <string name="account_button_connected" tools:ignore="MissingTranslation">Account signed in, SVAGA+ connected</string>
+    <string name="account_button_not_connected" tools:ignore="MissingTranslation">Account: SVAGA+ not connected</string>
     <string name="account_section_twitch" tools:ignore="MissingTranslation">Twitch</string>
     <string name="account_section_svaga" tools:ignore="MissingTranslation">SVAGA+</string>
     <string name="account_twitch_signed_out" tools:ignore="MissingTranslation">Not signed in</string>
