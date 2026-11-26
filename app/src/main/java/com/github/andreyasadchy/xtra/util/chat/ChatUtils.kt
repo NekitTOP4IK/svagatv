@@ -168,6 +168,23 @@ object ChatUtils {
         )
     }
 
+    /** Your own badges, colour and display name on the channel, from an IRC USERSTATE. */
+    class SelfState(val displayName: String?, val color: String?, val badges: List<Pair<String, String>>)
+
+    fun parseSelfState(message: String): SelfState? {
+        if (!message.startsWith("@")) return null
+        val prefixes = splitAndMakeMap(message.substring(1).split(" ".toRegex(), 2)[0], ";", "=")
+        val badges = prefixes["badges"]?.split(",")?.mapNotNull { pair ->
+            val parts = pair.split("/")
+            if (parts.size == 2 && parts[0].isNotBlank()) parts[0] to parts[1] else null
+        }.orEmpty()
+        return SelfState(
+            displayName = prefixes["display-name"]?.takeIf { it.isNotBlank() },
+            color = prefixes["color"]?.takeIf { it.isNotBlank() },
+            badges = badges,
+        )
+    }
+
     fun parseEmoteSets(message: String): List<String>? {
         val parts = message.substring(1).split(" ".toRegex(), 2)
         val prefixes = splitAndMakeMap(parts[0], ";", "=")

@@ -32,6 +32,8 @@ import com.github.andreyasadchy.xtra.model.ui.ChannelPointRewardOption
 import com.github.andreyasadchy.xtra.ui.login.LoginActivity
 import com.github.andreyasadchy.xtra.ui.main.MainActivity
 import com.github.andreyasadchy.xtra.ui.svaga.SvagaHubUi
+import com.github.andreyasadchy.xtra.ui.svaga.SvagaNamePreview
+import com.github.andreyasadchy.xtra.svagaplus.SvagaFontManager
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
@@ -50,6 +52,7 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class ChannelPointsDialog : BottomSheetDialogFragment() {
     @Inject lateinit var sessions: ChannelPointRewardsSessionProvider
+    @Inject lateinit var fontManager: SvagaFontManager
     private val viewModel: ChannelPointRewardsViewModel by viewModels({ requireParentFragment() })
     private var binding: DialogChannelPointRewardsBinding? = null
     private var renderedCatalog: ChannelPointRewardCatalog? = null
@@ -95,6 +98,32 @@ class ChannelPointsDialog : BottomSheetDialogFragment() {
     override fun onStart() {
         super.onStart()
         viewModel.open(session())
+        renderSelf()
+    }
+
+    /** "You on this channel": name in your colour or Svaga+ style, your Twitch and Svaga+ badges. */
+    private fun renderSelf() {
+        val binding = binding ?: return
+        val self = (parentFragment as? ChatFragment)?.selfInfo()
+        binding.selfCard.isVisible = self != null
+        if (self == null) return
+        val profile = self.svagaProfile
+        val twitchColor = self.color?.let { runCatching { it.toColorInt() }.getOrNull() }
+        binding.selfName.text = if (profile?.nameCss != null || profile?.paint != null || profile?.nameColor != null) {
+            SvagaNamePreview.render(self.displayName, profile.nameCss, profile.fontPresetId?.toIntOrNull(), fontManager,
+                fallbackColor = profile.nameColor ?: twitchColor ?: SvagaNamePreview.NEUTRAL_COLOR)
+        } else {
+            SvagaNamePreview.render(self.displayName, null, null, fontManager, fallbackColor = twitchColor ?: SvagaNamePreview.NEUTRAL_COLOR)
+        }
+        binding.selfBadges.removeAllViews()
+        val urls = self.twitchBadges.mapNotNull { it.url } + profile?.badges.orEmpty().map { it.url }
+        urls.forEach { url ->
+            val image = ImageView(requireContext()).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+            SvagaHubUi.loadImage(image, url)
+            binding.selfBadges.addView(image, LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(4) })
+        }
+        binding.selfNote.isVisible = !self.knowsChatState
+        binding.selfNote.setText(R.string.channel_rewards_you_pending)
     }
 
     private fun session() = sessions.current(requireArguments().getString(CHANNEL_ID), requireArguments().getString(CHANNEL_LOGIN))
@@ -122,7 +151,7 @@ class ChannelPointsDialog : BottomSheetDialogFragment() {
         if (reward != null) {
             binding.detailsCard.setCardBackgroundColor(tileColor(reward))
             SvagaHubUi.loadImage(binding.detailsImage, reward.imageUrl)
-            binding.detailsTitle.text = reward.title
+            binding.detailsTitle.text = title(reward)
             binding.detailsCost.text = getString(R.string.channel_rewards_points, number.format(reward.cost))
             binding.summary.text = listOfNotNull(
                 reward.prompt?.takeIf { it.isNotBlank() },
@@ -238,7 +267,7 @@ class ChannelPointsDialog : BottomSheetDialogFragment() {
             alpha = if (reason == null) 1f else 0.45f
             isEnabled = enabled
             isClickable = enabled
-            contentDescription = getString(R.string.channel_rewards_option, option.title, number.format(option.cost))
+            contentDescription = getString(R.string.channel_rewards_option, title(option), number.format(option.cost))
             setOnClickListener { viewModel.select(option) }
         }
         val column = LinearLayout(ctx).apply {
@@ -251,7 +280,7 @@ class ChannelPointsDialog : BottomSheetDialogFragment() {
         SvagaHubUi.loadImage(image, option.imageUrl)
         column.addView(image, LinearLayout.LayoutParams(dp(40), dp(40)))
         column.addView(TextView(ctx).apply {
-            text = option.title
+            text = title(option)
             gravity = Gravity.CENTER
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
@@ -270,6 +299,12 @@ class ChannelPointsDialog : BottomSheetDialogFragment() {
         })
         card.addView(column)
         return card
+    }
+
+    /** Built-in rewards come without a title from Twitch; name them in the app's language. */
+    private fun title(option: ChannelPointRewardOption): String = when (option.automaticType) {
+        ChannelPointRewardOption.AUTO_HIGHLIGHT -> getString(R.string.channel_rewards_highlight)
+        else -> option.title
     }
 
     /** Twitch's reward colour, darkened enough that white text stays readable. */

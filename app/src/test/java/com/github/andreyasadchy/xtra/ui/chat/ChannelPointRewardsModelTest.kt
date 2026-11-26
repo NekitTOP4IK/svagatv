@@ -82,6 +82,27 @@ class ChannelPointRewardsModelTest {
         assertNull(unknown.title)
         assertEquals("p2", unknown.pointsIconUrl)
     }
+    @Test fun `highlight my message is offered only when enabled and priced in points`() {
+        fun auto(extra: String) = json.decodeFromString<ChannelPointRewardsResponse>(
+            """{"data":{"community":{"channel":{"self":{"communityPoints":{"balance":5000}},"communityPointsSettings":{"customRewards":[],"automaticRewards":[$extra]}}}}}"""
+        ).catalog()!!.rewards
+        val highlight = auto("""{"id":"1:SEND_HIGHLIGHTED_MESSAGE","type":"SEND_HIGHLIGHTED_MESSAGE","cost":1337,"pricingType":"POINTS","isEnabled":true,"isInStock":true,"defaultBackgroundColor":"#FF6905"}""").single()
+        assertEquals(1337, highlight.cost)
+        assertTrue(highlight.available)
+        assertTrue(highlight.requiresInput)
+        assertEquals(com.github.andreyasadchy.xtra.model.ui.ChannelPointRewardOption.AUTO_HIGHLIGHT, highlight.automaticType)
+        assertEquals("#FF6905", highlight.backgroundColor)
+        assertTrue(auto("""{"id":"1:SEND_HIGHLIGHTED_MESSAGE","type":"SEND_HIGHLIGHTED_MESSAGE","cost":1337,"pricingType":"POINTS","isEnabled":false}""").isEmpty())
+        assertTrue(auto("""{"id":"1:SEND_ANIMATED_MESSAGE","type":"SEND_ANIMATED_MESSAGE","bitsCost":10,"pricingType":"BITS","isEnabled":true}""").isEmpty())
+        assertEquals(600, auto("""{"id":"1:SEND_HIGHLIGHTED_MESSAGE","type":"SEND_HIGHLIGHTED_MESSAGE","cost":null,"defaultCost":600,"pricingType":"POINTS","isEnabled":true,"isInStock":true}""").single().cost)
+    }
+    @Test fun `highlight outcome handles retries and stale hashes safely`() {
+        fun outcome(raw: String) = json.decodeFromString<ChannelPointRewardRedemptionResponse>(raw).outcome()
+        assertEquals(Outcome.SUCCESS, outcome("""{"data":{"sendHighlightedChatMessage":{"error":null}}}"""))
+        assertEquals(Outcome.SUCCESS, outcome("""{"data":{"sendHighlightedChatMessage":{"error":{"code":"TRANSACTION_ALREADY_COMMITTED"}}}}"""))
+        assertEquals(Outcome.REJECTED, outcome("""{"data":{"sendHighlightedChatMessage":{"error":{"code":"NOT_ENOUGH_POINTS"}}}}"""))
+        assertEquals(Outcome.REJECTED, outcome("""{"errors":[{"message":"PersistedQueryNotFound"}]}"""))
+    }
     @Test fun `missing mutation payload is never success`() {
         listOf("{}", """{"data":null}""", """{"data":{"redeemCommunityPointsCustomReward":null}}""").forEach {
             assertEquals(Outcome.UNKNOWN, json.decodeFromString<ChannelPointRewardRedemptionResponse>(it).outcome())

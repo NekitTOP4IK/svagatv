@@ -143,6 +143,10 @@ class ChatViewModel : ViewModel {
     var autoReconnect = true
     internal val debugTracker = ChatDebugTracker()
 
+    /** Your badges/colour on this channel from the last USERSTATE (needs the chat write socket). */
+    @Volatile
+    private var selfState: ChatUtils.SelfState? = null
+
     /** The channel's rewards and points icon, to label redemptions that arrive with only an id. */
     @Volatile
     private var rewardChatInfo: ChannelRewardChatInfo? = null
@@ -771,6 +775,7 @@ class ChatViewModel : ViewModel {
     fun startLiveChat(channelId: String?, channelLogin: String) {
         stopLiveChat()
         started = true
+        selfState = null
         debugTracker.start(channelId, channelLogin)
         loadRewardChatInfo(channelLogin)
         val gqlHeaders = TwitchApiHelper.getGQLHeaders(applicationContext, true)
@@ -941,6 +946,25 @@ class ChatViewModel : ViewModel {
 
     fun isActive(): Boolean? {
         return chatReadJob?.isActive
+    }
+
+    /** How you appear in this channel's chat: name, colour, Twitch and Svaga+ badges. */
+    fun selfInfo(channelLogin: String?): ChatSelfInfo? {
+        val login = applicationContext.tokenPrefs().getString(C.USERNAME, null)?.takeIf { it.isNotBlank() } ?: return null
+        val state = selfState
+        val badges = state?.badges.orEmpty().mapNotNull { (set, version) ->
+            val badge = synchronized(channelBadges) { channelBadges.find { it.setId == set && it.version == version } }
+                ?: synchronized(globalBadges) { globalBadges.find { it.setId == set && it.version == version } }
+            badge?.let { ChatSelfInfo.Badge(it.url2x ?: it.url1x ?: it.url4x, it.title ?: set) }
+        }
+        return ChatSelfInfo(
+            login = login,
+            displayName = state?.displayName ?: login,
+            color = state?.color,
+            twitchBadges = badges,
+            svagaProfile = svagaRepository?.getViewerProfile(channelLogin, login),
+            knowsChatState = state != null,
+        )
     }
 
     /** Loads reward titles/costs/colours and the points icon (works signed out too). */
@@ -1149,6 +1173,7 @@ class ChatViewModel : ViewModel {
         }
 
         override suspend fun onUserState(message: String) {
+            ChatUtils.parseSelfState(message)?.let { selfState = it }
             val emoteSets = ChatUtils.parseEmoteSets(message)
             if (emoteSets != null && savedEmoteSets != emoteSets) {
                 savedEmoteSets = emoteSets

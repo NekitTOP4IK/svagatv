@@ -76,7 +76,34 @@ class ChannelPointRewardsRepository @Inject constructor(
         }
     }
 
-    internal fun redemptionBody(channelId: String, reward: ChannelPointRewardOption, text: String?, transactionId: String) = buildJsonObject {
+    internal fun redemptionBody(channelId: String, reward: ChannelPointRewardOption, text: String?, transactionId: String): String =
+        if (reward.automaticType == ChannelPointRewardOption.AUTO_HIGHLIGHT) highlightBody(channelId, reward, text, transactionId)
+        else customRewardBody(channelId, reward, text, transactionId)
+
+    /**
+     * "Highlight my message": Twitch's own mutation, sent as a persisted query (hash as used
+     * by Twitch's web client, also used by the open-source StreamNook client). An outdated hash is
+     * answered with PersistedQueryNotFound before anything runs, so no points are spent.
+     */
+    private fun highlightBody(channelId: String, reward: ChannelPointRewardOption, text: String?, transactionId: String) = buildJsonObject {
+        put("operationName", "SendHighlightedChatMessage")
+        putJsonObject("variables") {
+            putJsonObject("input") {
+                put("channelID", channelId)
+                put("cost", reward.cost)
+                put("message", text)
+                put("transactionID", transactionId)
+            }
+        }
+        putJsonObject("extensions") {
+            putJsonObject("persistedQuery") {
+                put("version", 1)
+                put("sha256Hash", SEND_HIGHLIGHTED_CHAT_MESSAGE_HASH)
+            }
+        }
+    }.toString()
+
+    private fun customRewardBody(channelId: String, reward: ChannelPointRewardOption, text: String?, transactionId: String) = buildJsonObject {
         put("operationName", "RedeemCommunityPointsCustomReward")
         put("query", "mutation RedeemCommunityPointsCustomReward(\$input: RedeemCommunityPointsCustomRewardInput!) { redeemCommunityPointsCustomReward(input: \$input) { error { code } } }")
         putJsonObject("variables") {
@@ -95,6 +122,7 @@ class ChannelPointRewardsRepository @Inject constructor(
     private companion object {
         // Bad request, invalid token, forbidden and rate limited. Other failures may follow execution.
         val REFUSED_BEFORE_RUN = setOf(400, 401, 403, 429)
+        const val SEND_HIGHLIGHTED_CHAT_MESSAGE_HASH = "bb187d763156dc5c25c6457e1b32da6c5033cb7504854e6d33a8b876d10444b6"
     }
 }
 

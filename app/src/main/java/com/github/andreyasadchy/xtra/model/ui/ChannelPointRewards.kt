@@ -17,7 +17,13 @@ data class ChannelPointRewardOption(
     /** Epoch ms until the reward's cooldown ends, when it is cooling down. */
     val cooldownUntil: Long? = null,
     val subOnly: Boolean = false,
-)
+    /** Set for Twitch's built-in rewards (e.g. [AUTO_HIGHLIGHT]); null for the channel's own. */
+    val automaticType: String? = null,
+) {
+    companion object {
+        const val AUTO_HIGHLIGHT = "SEND_HIGHLIGHTED_MESSAGE"
+    }
+}
 
 data class ChannelPointRewardCatalog(
     val balance: Int,

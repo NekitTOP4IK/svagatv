@@ -768,6 +768,8 @@
     <string name="svaga_reconnect_action">Переподключить</string>
     <string name="svaga_account_reconnect_summary">Сессия истекла. Нажмите, чтобы переподключиться</string>
     <string name="svaga_advanced_category">Дополнительно</string>
+    <string name="video_quality">Качество видео</string>
+    <string name="audio_chat_modes">Звук и только чат</string>
     <string name="channel_rewards_title">Награды канала</string>
     <string name="channel_rewards_redeem">Получить</string>
     <string name="channel_rewards_refresh">Обновить</string>
@@ -800,6 +802,9 @@
     <string name="channel_rewards_paused">На паузе</string>
     <string name="channel_rewards_out_of_stock">Закончилась</string>
     <string name="channel_rewards_cooldown">Перезарядка</string>
+    <string name="channel_rewards_you">Вы на этом канале</string>
+    <string name="channel_rewards_you_pending">Бейджи и цвет Twitch появятся, когда чат подключится к вашему аккаунту.</string>
+    <string name="channel_rewards_highlight">Выделить моё сообщение</string>
     <string name="stv_event_someone">Кто-то</string>
     <string name="stv_event_added">%1$s добавил(а) смайлик</string>
     <string name="stv_event_removed">%1$s убрал(а) смайлик</string>

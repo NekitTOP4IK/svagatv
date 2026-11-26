@@ -9,6 +9,8 @@ import android.graphics.drawable.StateListDrawable
 import android.text.TextPaint
 import android.text.TextUtils
 import android.view.Gravity
+import android.util.TypedValue
+import androidx.core.widget.TextViewCompat
 import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
@@ -101,7 +103,6 @@ internal class PlayerQualityPopupBinder(
             maxColumns = maxColumns,
             gapPx = horizontalGap,
         )
-        val chipWidth = (availableWidth - horizontalGap * (columns - 1)) / columns
         val labelPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
         fun lineHeight(sizeSp: Float): Int {
             labelPaint.textSize = sizeSp * context.resources.displayMetrics.scaledDensity
@@ -112,9 +113,13 @@ internal class PlayerQualityPopupBinder(
             lineHeight(PRIMARY_LABEL_TEXT_SIZE_SP) + (if (stableCodecHeight) lineHeight(12f) else 0) + dp(12f),
         )
         entries.chunked(columns).forEachIndexed { rowIndex, rowEntries ->
+            // Weights instead of precomputed pixel widths: the card can be narrower than the
+            // policy width, which pushed the last column past its edge. weightSum keeps an
+            // incomplete last row at the same chip width, centred.
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
+                weightSum = columns.toFloat()
             }
             target.addView(
                 row,
@@ -125,7 +130,7 @@ internal class PlayerQualityPopupBinder(
             rowEntries.forEachIndexed { chipIndex, option ->
                 row.addView(
                     qualityChip(option, stableCodecHeight),
-                    LinearLayout.LayoutParams(chipWidth, chipHeight).apply {
+                    LinearLayout.LayoutParams(0, chipHeight, 1f).apply {
                         if (chipIndex > 0) marginStart = horizontalGap
                     },
                 )
@@ -150,7 +155,8 @@ internal class PlayerQualityPopupBinder(
             typeface = Typeface.DEFAULT_BOLD
         }
         val longestLabel = labels.maxOf { paint.measureText(it) }
-        val requiredChipWidth = longestLabel + dp(12f)
+        // Chip padding, the bold selected state and the card's own inset.
+        val requiredChipWidth = longestLabel + dp(32f)
         var columns = maxColumns.coerceAtLeast(1)
         while (columns > 1) {
             val chipWidth = (availableWidthPx - gapPx * (columns - 1)) / columns
@@ -174,6 +180,9 @@ internal class PlayerQualityPopupBinder(
 
             addView(TextView(context).apply {
                 isDuplicateParentStateEnabled = true
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                // Shrinks a long label ("Автоматически") instead of cutting it.
+                TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this, 11, PRIMARY_LABEL_TEXT_SIZE_SP.toInt(), 1, TypedValue.COMPLEX_UNIT_SP)
                 text = option.primaryLabel
                 gravity = Gravity.CENTER
                 includeFontPadding = false

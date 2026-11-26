@@ -835,6 +835,9 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
         viewModel.disconnect()
     }
 
+    /** You in this channel's chat (name, colour, badges); null when signed out. */
+    fun selfInfo(): ChatSelfInfo? = if (isAdded) viewModel.selfInfo(arguments?.getString(KEY_CHANNEL_LOGIN)) else null
+
     fun reconnect() {
         val channelLogin = requireArguments().getString(KEY_CHANNEL_LOGIN)
         if (channelLogin != null) {
