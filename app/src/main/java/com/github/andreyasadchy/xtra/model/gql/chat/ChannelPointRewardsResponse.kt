@@ -91,7 +91,13 @@ class ChannelPointRewardsResponse(val errors: List<Error>? = null, val data: Dat
                 backgroundColor = reward.backgroundColor,
             )
         }.toMap()
-        return com.github.andreyasadchy.xtra.model.chat.ChannelRewardChatInfo(entries, settings.image?.let { it.url2x ?: it.url4x ?: it.url })
+        val highlight = settings.automaticRewards.orEmpty().filterNotNull()
+            .firstOrNull { it.type == ChannelPointRewardOption.AUTO_HIGHLIGHT }
+        return com.github.andreyasadchy.xtra.model.chat.ChannelRewardChatInfo(
+            entries,
+            settings.image?.let { it.url2x ?: it.url4x ?: it.url },
+            highlightCost = highlight?.let { it.cost ?: it.defaultCost },
+        )
     }
 
     fun catalog(): ChannelPointRewardCatalog? {

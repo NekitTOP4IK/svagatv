@@ -466,25 +466,8 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         controls.contentLabelChevron.rotation = if (contentLabelExpanded) 180f else 0f
         controls.contentLabelDetails.isVisible = contentLabelExpanded
         if (!contentLabelExpanded) return
-        val settingsWord = getString(R.string.content_label_settings)
-        val text = SpannableStringBuilder()
-            .append(getString(R.string.content_label_contains, labels.joinToString(", ")))
-            .append("\n\n")
-        val manage = getString(R.string.content_label_manage, settingsWord)
-        val start = text.length + manage.indexOf(settingsWord)
-        text.append(manage)
-        if (start >= text.length - manage.length) {
-            text.setSpan(object : android.text.style.ClickableSpan() {
-                override fun onClick(widget: View) {
-                    try {
-                        startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(TWITCH_SETTINGS_URL)))
-                    } catch (_: Exception) {
-                    }
-                }
-            }, start, start + settingsWord.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
-        controls.contentLabelDetails.text = text
-        controls.contentLabelDetails.movementMethod = android.text.method.LinkMovementMethod.getInstance()
+        // Twitch's own label names only; no link to settings.
+        controls.contentLabelDetails.text = getString(R.string.content_label_contains, labels.joinToString(", "))
     }
 
     private fun onPanelBellClicked() {
@@ -4782,7 +4765,6 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
 
     companion object {
         private const val PANEL_HIDE_DELAY_MS = 6_000L
-        private const val TWITCH_SETTINGS_URL = "https://www.twitch.tv/settings/profile"
         private val TV_NAVIGATION_KEYS = setOf(
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,

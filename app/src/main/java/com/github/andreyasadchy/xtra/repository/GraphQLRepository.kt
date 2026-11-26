@@ -1310,6 +1310,17 @@ class GraphQLRepository @Inject constructor(
         json.decodeFromString<ErrorResponse>(sendPersistedQuery(networkLibrary, headers, body))
     }
 
+    /** The channel's Twitch accent colour (`primaryColorHex`, `RRGGBB`); anonymous is fine. */
+    suspend fun loadChannelAccentColor(networkLibrary: String?, headers: Map<String, String>, login: String): String? = withContext(Dispatchers.IO) {
+        val body = buildJsonObject {
+            put("operationName", "ChannelAccentColor")
+            put("query", "query ChannelAccentColor(\$login: String!) { user(login: \$login) { primaryColorHex } }")
+            putJsonObject("variables") { put("login", login) }
+        }.toString()
+        val response = sendPersistedQuery(networkLibrary, headers, body)
+        Regex("\"primaryColorHex\"\\s*:\\s*\"([0-9A-Fa-f]{6})\"").find(response)?.groupValues?.get(1)
+    }
+
     /** The portrait player's streamer panel ([ChannelPanelParser.QUERY]); raw query, anonymous is fine. */
     suspend fun loadChannelPanel(networkLibrary: String?, headers: Map<String, String>, login: String): String = withContext(Dispatchers.IO) {
         val body = buildJsonObject {

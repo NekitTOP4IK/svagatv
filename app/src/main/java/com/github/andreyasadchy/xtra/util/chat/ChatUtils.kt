@@ -5,6 +5,7 @@ import androidx.core.content.ContextCompat
 import com.github.andreyasadchy.xtra.R
 import com.github.andreyasadchy.xtra.model.chat.Badge
 import com.github.andreyasadchy.xtra.model.chat.ChannelPointReward
+import com.github.andreyasadchy.xtra.model.chat.ChannelRewardChatInfo
 import com.github.andreyasadchy.xtra.model.chat.ChatMessage
 import com.github.andreyasadchy.xtra.model.chat.Reply
 import com.github.andreyasadchy.xtra.model.chat.RoomState
@@ -83,7 +84,9 @@ object ChatUtils {
                 bits = prefixes["bits"]?.toIntOrNull(),
                 systemMsg = systemMsg,
                 msgId = prefixes["msg-id"],
-                reward = prefixes["custom-reward-id"]?.let { ChannelPointReward(id = it) },
+                reward = prefixes["custom-reward-id"]?.let { ChannelPointReward(id = it) }
+                    ?: if (prefixes["msg-id"] == "highlighted-message") ChannelPointReward(id = ChannelRewardChatInfo.HIGHLIGHT_ID) else null,
+                noticeColor = prefixes["msg-param-color"],
                 reply = prefixes["reply-thread-parent-msg-id"]?.let {
                     Reply(
                         threadParentId = it,

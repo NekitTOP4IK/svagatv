@@ -26,6 +26,7 @@ import com.github.andreyasadchy.xtra.BuildConfig
 import com.github.andreyasadchy.xtra.R
 import androidx.core.graphics.toColorInt
 import com.github.andreyasadchy.xtra.model.chat.ChannelPointReward
+import com.github.andreyasadchy.xtra.model.chat.ChannelRewardChatInfo
 import com.github.andreyasadchy.xtra.model.chat.StvEmoteEvent
 import com.github.andreyasadchy.xtra.ui.view.ChatAccentBarDrawable
 import com.github.andreyasadchy.xtra.model.chat.ChatMessage
@@ -154,8 +155,14 @@ object ChatAdapterUtils {
                     }
                 }
                 if (chatMessage.systemMsg != null) {
+                    val noticeIcon = eventIcon(chatMessage.msgId)
+                    if (noticeIcon != null) builderIndex = appendIcon(builder, noticeIcon, itemView, isLightTheme)
                     builder.append(chatMessage.systemMsg)
                     builder.setSpan(ForegroundColorSpan(getSavedColor("#999999", savedColors, useReadableColors, isLightTheme)), builderIndex, builderIndex + chatMessage.systemMsg.length, SPAN_EXCLUSIVE_EXCLUSIVE)
+                    if (noticeIcon != null) {
+                        builder.setSpan(ForegroundColorSpan(primaryText(isLightTheme)), builderIndex, builderIndex + chatMessage.systemMsg.length, SPAN_EXCLUSIVE_EXCLUSIVE)
+                        builder.setSpan(StyleSpan(Typeface.BOLD), builderIndex, builderIndex + chatMessage.systemMsg.length, SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
                     if (showSystemMessageEmotes) {
                         prepareEmotes(chatMessage, chatMessage.systemMsg, builder, builderIndex, images, imageClick, useReadableColors, isLightTheme, enableOverlayEmotes, useBoldNames, loggedInUser, chatUrl, getEmoteBytes, savedColors, localTwitchEmotes, showPersonalEmotes, personalEmoteSets, null, thirdPartyEmotes, cheerEmotes, savedLocalTwitchEmotes, savedLocalCheerEmotes, savedLocalEmotes)
                     }
@@ -189,26 +196,24 @@ object ChatAdapterUtils {
                         builderIndex = appendRewardCost(builder, chatMessage.reward, images, gray)
                     }
                 }
-                if (chatMessage.reward?.title != null && chatMessage.systemMsg == null) {
-                    itemView.background = ChatAccentBarDrawable(rewardColor(chatMessage.reward))
-                } else {
-                    itemView.setBackgroundResource(0)
+                when {
+                    chatMessage.reward?.title != null && chatMessage.systemMsg == null ->
+                        itemView.background = ChatAccentBarDrawable(accentOf(chatMessage) ?: rewardColor(chatMessage.reward))
+                    eventIcon(chatMessage.msgId) != null ->
+                        itemView.background = ChatAccentBarDrawable(accentOf(chatMessage) ?: ChatAccentBarDrawable.TWITCH_PURPLE)
+                    else -> itemView.setBackgroundResource(0)
                 }
             }
             else -> {
+                // Twitch-marked messages get a header with an icon, like Twitch's own chat.
                 if (chatMessage.systemMsg != null) {
-                    builder.append("${chatMessage.systemMsg}\n")
-                    builderIndex += chatMessage.systemMsg.length + 1
-                } else {
-                    if (chatMessage.msgId != null) {
-                        val msgId = TwitchApiHelper.getMessageIdString(chatMessage.msgId) ?: chatMessage.msgId
-                        builder.append("$msgId\n")
-                        builderIndex += msgId.length + 1
-                    }
+                    builderIndex = appendEventHeader(builder, chatMessage.systemMsg, eventIcon(chatMessage.msgId), itemView, isLightTheme)
+                } else if (chatMessage.msgId != null && chatMessage.reward?.title == null) {
+                    val msgId = TwitchApiHelper.getMessageIdString(chatMessage.msgId) ?: chatMessage.msgId
+                    builderIndex = appendEventHeader(builder, msgId, eventIcon(chatMessage.msgId), itemView, isLightTheme)
                 }
                 if (chatMessage.isFirst && firstMsgVisibility == 0) {
-                    builder.append("$firstChatMsg\n")
-                    builderIndex += firstChatMsg.length + 1
+                    builderIndex = appendEventHeader(builder, firstChatMsg, R.drawable.ic_chat_first, itemView, isLightTheme)
                 }
                 if (chatMessage.reward?.title != null) {
                     // "Получает награду: <b>Title</b> (icon 199)", like Twitch's web chat.
@@ -222,7 +227,7 @@ object ChatAdapterUtils {
                     builder.append("\n")
                     builderIndex += 1
                 } else {
-                    if (chatMessage.reward?.id != null && firstMsgVisibility == 0) {
+                    if (chatMessage.reward?.id != null && chatMessage.reward.id != ChannelRewardChatInfo.HIGHLIGHT_ID && firstMsgVisibility == 0) {
                         builder.append("$rewardChatMsg\n")
                         builderIndex += rewardChatMsg.length + 1
                     }
@@ -471,9 +476,13 @@ object ChatAdapterUtils {
                     }
                 }
                 when {
-                    chatMessage.isFirst && firstMsgVisibility < 2 -> itemView.setBackgroundResource(R.color.chatMessageFirst)
-                    chatMessage.reward?.id != null && firstMsgVisibility < 2 -> itemView.background = ChatAccentBarDrawable(rewardColor(chatMessage.reward))
-                    chatMessage.systemMsg != null || chatMessage.msgId != null -> itemView.setBackgroundResource(R.color.chatMessageNotice)
+                    chatMessage.msgId == "announcement" -> itemView.background = announcementBar(chatMessage)
+                    chatMessage.isFirst && firstMsgVisibility < 2 -> itemView.background = ChatAccentBarDrawable(FIRST_CHAT_COLOR)
+                    // Redemptions in the channel's accent colour, as on Twitch.
+                    chatMessage.reward?.id != null && firstMsgVisibility < 2 ->
+                        itemView.background = ChatAccentBarDrawable(accentOf(chatMessage) ?: rewardColor(chatMessage.reward))
+                    chatMessage.systemMsg != null || chatMessage.msgId != null ->
+                        itemView.background = ChatAccentBarDrawable(accentOf(chatMessage) ?: ChatAccentBarDrawable.TWITCH_PURPLE)
                     wasMentioned -> itemView.setBackgroundResource(R.color.chatMessageMention)
                     svagaContext?.enableZebraStripes == true && svagaContext.rowPosition % 2 == 1 -> {
                         itemView.setBackgroundColor(if (isLightTheme) 0x0A000000 else 0x10FFFFFF)
@@ -483,6 +492,69 @@ object ChatAdapterUtils {
             }
         }
         return MessageResult(builder, images, imagePaint, userName, userNameStartIndex, translated)
+    }
+
+    /** Twitch notice types that get an icon and an accent bar. */
+    private val EVENT_ICONS = mapOf(
+        "announcement" to R.drawable.ic_chat_announcement,
+        "sub" to R.drawable.ic_chat_sub,
+        "resub" to R.drawable.ic_chat_sub,
+        "primepaidupgrade" to R.drawable.ic_chat_sub,
+        "giftpaidupgrade" to R.drawable.ic_chat_sub,
+        "anongiftpaidupgrade" to R.drawable.ic_chat_sub,
+        "standardpayforward" to R.drawable.ic_chat_gift,
+        "communitypayforward" to R.drawable.ic_chat_gift,
+        "subgift" to R.drawable.ic_chat_gift,
+        "submysterygift" to R.drawable.ic_chat_gift,
+        "anonsubgift" to R.drawable.ic_chat_gift,
+        "anonsubmysterygift" to R.drawable.ic_chat_gift,
+        "raid" to R.drawable.ic_chat_raid,
+        "viewermilestone" to R.drawable.ic_chat_first,
+        "bitsbadgetier" to R.drawable.ic_chat_first,
+    )
+
+    private const val FIRST_CHAT_COLOR = 0xFF9147FF.toInt()
+
+    fun eventIcon(msgId: String?): Int? = msgId?.let { EVENT_ICONS[it] }
+
+    private fun primaryText(isLightTheme: Boolean) = if (isLightTheme) 0xFF0E0E10.toInt() else 0xFFEFEFF1.toInt()
+
+    /** Inline icon sized to the line, tinted like the text; returns the new end index. */
+    private fun appendIcon(builder: SpannableStringBuilder, iconRes: Int, itemView: View, isLightTheme: Boolean): Int {
+        val drawable = androidx.core.content.ContextCompat.getDrawable(itemView.context, iconRes)?.mutate() ?: return builder.length
+        val size = ((itemView as? android.widget.TextView)?.textSize ?: (14f * itemView.resources.displayMetrics.density)).toInt()
+        drawable.setBounds(0, 0, size, size)
+        drawable.setTint(primaryText(isLightTheme))
+        val start = builder.length
+        builder.append("\u00A0 ")
+        builder.setSpan(android.text.style.ImageSpan(drawable, android.text.style.ImageSpan.ALIGN_BOTTOM), start, start + 1, SPAN_EXCLUSIVE_EXCLUSIVE)
+        return builder.length
+    }
+
+    /** "[icon] Bold header" on its own line above the message; returns the new end index. */
+    private fun appendEventHeader(builder: SpannableStringBuilder, text: String, iconRes: Int?, itemView: View, isLightTheme: Boolean): Int {
+        if (iconRes != null) appendIcon(builder, iconRes, itemView, isLightTheme)
+        val start = builder.length
+        builder.append(text)
+        builder.setSpan(ForegroundColorSpan(primaryText(isLightTheme)), start, builder.length, SPAN_EXCLUSIVE_EXCLUSIVE)
+        builder.setSpan(StyleSpan(Typeface.BOLD), start, builder.length, SPAN_EXCLUSIVE_EXCLUSIVE)
+        builder.append("\n")
+        return builder.length
+    }
+
+    private fun accentOf(message: ChatMessage): Int? =
+        message.accentColor?.let { runCatching { "#$it".toColorInt() }.getOrNull() }
+
+    /** Twitch's announcement colours: a gradient bar on both sides; PRIMARY is the channel colour. */
+    private fun announcementBar(message: ChatMessage): ChatAccentBarDrawable {
+        val (top, bottom) = when (message.noticeColor?.uppercase()) {
+            "BLUE" -> 0xFF00D6D6.toInt() to 0xFF9146FF.toInt()
+            "GREEN" -> 0xFF00DB84.toInt() to 0xFF57BEE6.toInt()
+            "ORANGE" -> 0xFFFFB31A.toInt() to 0xFFE0E000.toInt()
+            "PURPLE" -> 0xFF9146FF.toInt() to 0xFFFF75E6.toInt()
+            else -> (accentOf(message) ?: ChatAccentBarDrawable.TWITCH_PURPLE).let { it to it }
+        }
+        return ChatAccentBarDrawable(top, endColor = bottom, bothSides = true)
     }
 
     /** Title in the reward line is shown bold and in the normal text colour. */

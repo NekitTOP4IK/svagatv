@@ -143,6 +143,10 @@ class ChatViewModel : ViewModel {
     var autoReconnect = true
     internal val debugTracker = ChatDebugTracker()
 
+    /** The channel's Twitch accent colour; colours redemptions and notices like Twitch's chat. */
+    @Volatile
+    private var channelAccentColor: String? = null
+
     /** The streamer's Twitch chat colour, learned from their own messages; styles the player title. */
     @Volatile
     var broadcasterColor: String? = null
@@ -766,6 +770,7 @@ class ChatViewModel : ViewModel {
 
     fun onMessage(message: ChatMessage) {
         rewardChatInfo?.enrich(message.reward)
+        if (message.accentColor == null) message.accentColor = channelAccentColor
         if (message.color != null && message.userLogin != null && message.userLogin.equals(debugTracker.channelLogin, true)) {
             broadcasterColor = message.color
         }
@@ -994,6 +999,23 @@ class ChatViewModel : ViewModel {
     private fun loadRewardChatInfo(channelLogin: String) {
         rewardChatInfo = null
         pointsPill.value = null
+        channelAccentColor = null
+        viewModelScope.launch {
+            val accent = try {
+                graphQLRepository.loadChannelAccentColor(
+                    applicationContext.prefs().getString(C.NETWORK_LIBRARY, "OkHttp"),
+                    TwitchApiHelper.getGQLHeaders(applicationContext),
+                    channelLogin,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            } ?: return@launch
+            channelAccentColor = accent
+            synchronized(chatMessages) { chatMessages.forEach { it.accentColor = accent } }
+            if (!reloadMessages.value) reloadMessages.value = true
+        }
         viewModelScope.launch {
             val response = try {
                 val prefs = applicationContext.prefs()
@@ -1008,6 +1030,7 @@ class ChatViewModel : ViewModel {
             } ?: return@launch
             val points = response.data?.community?.channel?.self?.communityPoints
             val info = response.chatInfo() ?: return@launch
+            info.highlightTitle = ContextCompat.getString(applicationContext, R.string.channel_rewards_highlight)
             pointsPill.value = PointsPill(info.pointsIconUrl, points?.balance, points?.canRedeemRewardsForFree == true)
             rewardChatInfo = info
             var changed = false

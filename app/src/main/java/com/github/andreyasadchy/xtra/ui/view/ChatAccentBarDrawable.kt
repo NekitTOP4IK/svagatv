@@ -12,8 +12,15 @@ import androidx.core.graphics.ColorUtils
  * Background for event lines in chat (reward redemptions, 7TV emote changes): a solid
  * accent bar on the left and a faint tint of the same colour, like Twitch's web chat.
  */
-class ChatAccentBarDrawable(color: Int) : Drawable() {
+class ChatAccentBarDrawable(
+    color: Int,
+    /** Bottom colour of a vertical gradient bar (Twitch announcements); same colour = solid. */
+    private val endColor: Int = color,
+    /** Also draw the bar on the right edge, as Twitch does for announcements. */
+    private val bothSides: Boolean = false,
+) : Drawable() {
 
+    private val startColor = color
     private val bar = Paint().apply { this.color = color }
     private val tint = Paint().apply { this.color = ColorUtils.setAlphaComponent(color, 0x1F) }
     private val barWidth = 3f * Resources.getSystem().displayMetrics.density
@@ -21,7 +28,11 @@ class ChatAccentBarDrawable(color: Int) : Drawable() {
     override fun draw(canvas: Canvas) {
         val b = bounds
         canvas.drawRect(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), tint)
+        if (endColor != startColor) {
+            bar.shader = android.graphics.LinearGradient(0f, b.top.toFloat(), 0f, b.bottom.toFloat(), startColor, endColor, android.graphics.Shader.TileMode.CLAMP)
+        }
         canvas.drawRect(b.left.toFloat(), b.top.toFloat(), b.left + barWidth, b.bottom.toFloat(), bar)
+        if (bothSides) canvas.drawRect(b.right - barWidth, b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), bar)
     }
 
     override fun setAlpha(alpha: Int) {

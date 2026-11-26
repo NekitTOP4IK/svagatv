@@ -115,11 +115,24 @@ internal class StreamerPanelBinder(
         }
     }
 
-    private fun switchBoard() {
+    /** Slides the board out towards [direction] (-1 left, 1 right) and the other one in. */
+    private fun switchBoard(direction: Int = -1) {
         val panel = info ?: return
         if (panel.giftLeaders.isEmpty() || panel.bitsLeaders.isEmpty()) return
-        showingBits = !showingBits
-        renderBoard()
+        val board = binding.panelBoard
+        val shift = board.width.toFloat().coerceAtLeast(dp(120).toFloat())
+        board.animate().cancel()
+        board.animate()
+            .translationX(direction * shift)
+            .alpha(0f)
+            .setDuration(SLIDE_MS)
+            .withEndAction {
+                showingBits = !showingBits
+                renderBoard()
+                board.translationX = -direction * shift
+                board.animate().translationX(0f).alpha(1f).setDuration(SLIDE_MS).start()
+            }
+            .start()
     }
 
     private fun renderBoard() {
@@ -138,20 +151,11 @@ internal class StreamerPanelBinder(
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
             }
-            cell.addView(TextView(context).apply {
-                text = leader.rank.toString()
-                gravity = Gravity.CENTER
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                setTypeface(typeface, android.graphics.Typeface.BOLD)
-                setTextColor(0xFF0E0E10.toInt())
-                background = GradientDrawable().apply {
-                    cornerRadius = dp(3).toFloat()
-                    setColor(MEDALS.getOrElse(leader.rank - 1) { 0xFFADADB8.toInt() })
-                }
-            }, LinearLayout.LayoutParams(dp(18), dp(18)))
-            val avatar = ImageView(context).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
-            SvagaHubUi.loadImage(avatar, leader.avatarUrl, circle = true)
-            cell.addView(avatar, LinearLayout.LayoutParams(dp(26), dp(26)).apply { marginStart = dp(6) })
+            // Twitch's own leader badges: gift boxes 1-3 for gifts, gems 1-3 for Bits.
+            val rankBadge = ImageView(context).apply { contentDescription = leader.rank.toString() }
+            val rankUrl = (if (showingBits) BITS_LEADER else GIFT_LEADER).getOrNull(leader.rank - 1)
+            SvagaHubUi.loadImage(rankBadge, rankUrl)
+            cell.addView(rankBadge, LinearLayout.LayoutParams(dp(30), dp(30)))
             val texts = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(dp(6), 0, 0, 0)
@@ -160,17 +164,28 @@ internal class StreamerPanelBinder(
                 text = leader.name
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
             })
-            texts.addView(TextView(context).apply {
-                text = context.getString(
+            val scoreRow = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val unit = ImageView(context).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+            SvagaHubUi.loadImage(unit, if (showingBits) BITS_ICON else GIFT_ICON)
+            scoreRow.addView(unit, LinearLayout.LayoutParams(dp(14), dp(14)))
+            scoreRow.addView(TextView(context).apply {
+                text = number.format(leader.score)
+                maxLines = 1
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                setPadding(dp(4), 0, 0, 0)
+                setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant))
+                contentDescription = context.getString(
                     if (showingBits) R.string.streamer_panel_bits else R.string.streamer_panel_gifts,
                     number.format(leader.score),
                 )
-                maxLines = 1
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant))
             })
+            texts.addView(scoreRow)
             cell.addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             row.addView(cell, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
@@ -183,7 +198,7 @@ internal class StreamerPanelBinder(
             override fun onFling(e1: MotionEvent?, e2: MotionEvent, velocityX: Float, velocityY: Float): Boolean {
                 if (e1 == null || abs(e2.x - e1.x) < dp(40) || abs(velocityX) < abs(velocityY)) return false
                 onInteraction()
-                switchBoard()
+                switchBoard(if (e2.x < e1.x) -1 else 1)
                 setShown(true)
                 return true
             }
@@ -202,6 +217,21 @@ internal class StreamerPanelBinder(
 
     private companion object {
         const val ROTATE_MS = 6_000L
-        val MEDALS = intArrayOf(0xFFFFC94D.toInt(), 0xFFC9CDD6.toInt(), 0xFFE0A46B.toInt())
+        const val SLIDE_MS = 180L
+
+        // Twitch global badges (stable badge image ids): sub-gift-leader 1-3, bits-leader 1-3, sub-gifter.
+        val GIFT_LEADER = listOf(
+            "https://static-cdn.jtvnw.net/badges/v1/21656088-7da2-4467-acd2-55220e1f45ad/3",
+            "https://static-cdn.jtvnw.net/badges/v1/0d9fe96b-97b7-4215-b5f3-5328ebad271c/3",
+            "https://static-cdn.jtvnw.net/badges/v1/4c6e4497-eed9-4dd3-ac64-e0599d0a63e5/3",
+        )
+        val BITS_LEADER = listOf(
+            "https://static-cdn.jtvnw.net/badges/v1/8bedf8c3-7a6d-4df2-b62f-791b96a5dd31/3",
+            "https://static-cdn.jtvnw.net/badges/v1/f04baac7-9141-4456-a0e7-6301bcc34138/3",
+            "https://static-cdn.jtvnw.net/badges/v1/f1d2aab6-b647-47af-965b-84909cf303aa/3",
+        )
+        const val GIFT_ICON = "https://static-cdn.jtvnw.net/badges/v1/a5ef6c17-2e5b-4d8f-9b80-2779fd722414/3"
+        // The red Bits gem (10000-bit Cheer), Twitch's own cheer asset.
+        const val BITS_ICON = "https://d3aqoihi2n8ty8.cloudfront.net/actions/cheer/dark/static/10000/2.png"
     }
 }

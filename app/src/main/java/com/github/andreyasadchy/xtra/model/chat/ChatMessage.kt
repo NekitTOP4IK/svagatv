@@ -20,6 +20,10 @@ class ChatMessage(
     val replyParent: ChatMessage? = null,
     val timestamp: Long? = null,
     val fullMsg: String? = null,
+    /** Announcement colour from IRC (`msg-param-color`: PRIMARY, BLUE, GREEN, ORANGE, PURPLE). */
+    val noticeColor: String? = null,
+    /** The channel's Twitch accent colour (`RRGGBB`), set by the chat when known. */
+    var accentColor: String? = null,
     /** A 7TV emote-set change shown as its own chat line. */
     val stvEvent: StvEmoteEvent? = null,
     var translatedMessage: String? = null,

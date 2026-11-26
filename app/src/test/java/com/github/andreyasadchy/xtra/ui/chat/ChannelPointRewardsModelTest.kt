@@ -103,6 +103,18 @@ class ChannelPointRewardsModelTest {
         assertEquals(Outcome.REJECTED, outcome("""{"data":{"sendHighlightedChatMessage":{"error":{"code":"NOT_ENOUGH_POINTS"}}}}"""))
         assertEquals(Outcome.REJECTED, outcome("""{"errors":[{"message":"PersistedQueryNotFound"}]}"""))
     }
+    @Test fun `highlighted messages are labelled with the channel's highlight cost`() {
+        val info = json.decodeFromString<ChannelPointRewardsResponse>(
+            """{"data":{"community":{"channel":{"communityPointsSettings":{"image":{"url2x":"p2"},"customRewards":[],"automaticRewards":[{"id":"1:SEND_HIGHLIGHTED_MESSAGE","type":"SEND_HIGHLIGHTED_MESSAGE","cost":null,"defaultCost":100}]}}}}}"""
+        ).chatInfo()!!
+        assertEquals(100, info.highlightCost)
+        info.highlightTitle = "Выделить моё сообщение"
+        val reward = com.github.andreyasadchy.xtra.model.chat.ChannelPointReward(id = com.github.andreyasadchy.xtra.model.chat.ChannelRewardChatInfo.HIGHLIGHT_ID)
+        info.enrich(reward)
+        assertEquals("Выделить моё сообщение", reward.title)
+        assertEquals(100, reward.cost)
+        assertEquals("p2", reward.pointsIconUrl)
+    }
     @Test fun `missing mutation payload is never success`() {
         listOf("{}", """{"data":null}""", """{"data":{"redeemCommunityPointsCustomReward":null}}""").forEach {
             assertEquals(Outcome.UNKNOWN, json.decodeFromString<ChannelPointRewardRedemptionResponse>(it).outcome())
