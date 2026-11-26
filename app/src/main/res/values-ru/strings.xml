@@ -798,7 +798,6 @@
     <string name="channel_rewards_unavailable_short">Недоступна</string>
     <string name="channel_rewards_insufficient_short">Не хватает</string>
     <string name="channel_rewards_balance_free">∞</string>
-    <string name="channel_rewards_free_note">Это ваш канал: награды для вас бесплатны.</string>
     <string name="channel_rewards_paused">На паузе</string>
     <string name="channel_rewards_out_of_stock">Закончилась</string>
     <string name="channel_rewards_cooldown">Перезарядка</string>

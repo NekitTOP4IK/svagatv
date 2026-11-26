@@ -58,6 +58,7 @@ class ChannelPointsDialog : BottomSheetDialogFragment() {
     private var renderedCatalog: ChannelPointRewardCatalog? = null
     private var renderedBlockedIds: Set<String> = emptySet()
     private var renderedBusy: Boolean? = null
+    private var hasSelf = false
 
     private val backWhileConfirming = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
@@ -105,7 +106,8 @@ class ChannelPointsDialog : BottomSheetDialogFragment() {
     private fun renderSelf() {
         val binding = binding ?: return
         val self = (parentFragment as? ChatFragment)?.selfInfo()
-        binding.selfCard.isVisible = self != null
+        hasSelf = self != null
+        binding.selfCard.isVisible = self != null && viewModel.state.value.selected == null
         if (self == null) return
         val profile = self.svagaProfile
         val twitchColor = self.color?.let { runCatching { it.toColorInt() }.getOrNull() }
@@ -148,6 +150,8 @@ class ChannelPointsDialog : BottomSheetDialogFragment() {
         renderStatus(state)
 
         binding.details.isVisible = reward != null
+        // "You on this channel" belongs to the reward list, not to a chosen reward.
+        binding.selfCard.isVisible = hasSelf && reward == null
         binding.rewardsScroll.isVisible = reward == null
         if (reward != null) {
             binding.detailsCard.setCardBackgroundColor(tileColor(reward))
@@ -156,9 +160,8 @@ class ChannelPointsDialog : BottomSheetDialogFragment() {
             binding.detailsCost.text = getString(R.string.channel_rewards_points, number.format(reward.cost))
             binding.summary.text = listOfNotNull(
                 reward.prompt?.takeIf { it.isNotBlank() },
-                catalog?.let {
-                    if (it.freeRedemptions) getString(R.string.channel_rewards_free_note)
-                    else getString(R.string.channel_rewards_after, number.format((it.balance - reward.cost).coerceAtLeast(0)))
+                catalog?.takeUnless { it.freeRedemptions }?.let {
+                    getString(R.string.channel_rewards_after, number.format((it.balance - reward.cost).coerceAtLeast(0)))
                 },
             ).joinToString("\n\n")
             binding.summary.isVisible = binding.summary.text.isNotEmpty()

@@ -957,7 +957,6 @@
     <string name="channel_rewards_unavailable_short" tools:ignore="MissingTranslation">Unavailable</string>
     <string name="channel_rewards_insufficient_short" tools:ignore="MissingTranslation">Not enough</string>
     <string name="channel_rewards_balance_free" tools:ignore="MissingTranslation">∞</string>
-    <string name="channel_rewards_free_note" tools:ignore="MissingTranslation">Your channel: rewards are free for you.</string>
     <string name="channel_rewards_paused" tools:ignore="MissingTranslation">Paused</string>
     <string name="channel_rewards_out_of_stock" tools:ignore="MissingTranslation">Sold out</string>
     <string name="channel_rewards_cooldown" tools:ignore="MissingTranslation">Cooling down</string>
