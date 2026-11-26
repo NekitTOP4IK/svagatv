@@ -17,4 +17,9 @@
         <item name="android:textAppearance">?attr/textAppearanceBodySmall</item>
         <item name="android:textColor">?android:attr/textColorSecondary</item>
     </style>
+    <!-- Buttons and boxes on SvagaTV screens: rectangles with slightly rounded corners, no pills. -->
+    <style name="SvagaRectShape" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">6dp</item>
+    </style>
 </resources>

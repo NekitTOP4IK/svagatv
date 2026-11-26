@@ -149,7 +149,8 @@ class SvagaProgressBar @JvmOverloads constructor(
         val w = width.toFloat()
         val h = height.toFloat()
         if (w <= 0f || h <= 0f) return
-        val radius = h / 2f
+        // Slightly rounded bar, not a pill.
+        val radius = (3f * resources.displayMetrics.density).coerceAtMost(h / 2f)
         rect.set(0f, 0f, w, h)
         canvas.drawRoundRect(rect, radius, radius, trackPaint)
         if (progress <= 0f) return

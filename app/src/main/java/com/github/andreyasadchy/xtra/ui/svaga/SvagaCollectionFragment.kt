@@ -95,7 +95,7 @@ class SvagaCollectionFragment : Fragment() {
     private fun detailCard(badge: SvagaCollectible?, selectedId: String?): View {
         val ctx = requireContext()
         val card = MaterialCardView(ctx).apply {
-            radius = dp(18).toFloat()
+            radius = dp(6).toFloat()
             cardElevation = 0f
             strokeWidth = dp(1)
             setStrokeColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOutlineVariant))
@@ -125,7 +125,7 @@ class SvagaCollectionFragment : Fragment() {
             SvagaHubUi.dayMonth(badge.grantedAt)?.let { text.addView(body(getString(R.string.svaga_collection_granted, it))) }
         }
         val wearing = badge?.id == selectedId
-        text.addView(MaterialButton(ctx).apply {
+        text.addView(SvagaHubUi.rect(MaterialButton(ctx)).apply {
             setText(
                 when {
                     badge == null && selectedId == null -> R.string.svaga_collection_wearing_none
@@ -150,7 +150,7 @@ class SvagaCollectionFragment : Fragment() {
         val isWorn = badge?.id == selectedId
         val color = badge?.let { SvagaHubUi.rarity(it.rarity).color } ?: 0x66FFFFFF
         val card = MaterialCardView(ctx).apply {
-            radius = dp(14).toFloat()
+            radius = dp(6).toFloat()
             cardElevation = 0f
             strokeWidth = if (isFocused) dp(2) else dp(1)
             setStrokeColor(if (isFocused) MaterialColors.getColor(this, androidx.appcompat.R.attr.colorPrimary) else (color and 0x00FFFFFF) or 0x55000000)

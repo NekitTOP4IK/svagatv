@@ -40,7 +40,7 @@ internal object SvagaHubUi {
         val pad = dp(context, 8)
         setPadding(pad, dp(context, 2), pad, dp(context, 2))
         background = GradientDrawable().apply {
-            cornerRadius = dp(context, 10).toFloat()
+            cornerRadius = dp(context, 4).toFloat()
             setColor((color and 0x00FFFFFF) or 0x26000000)
             setStroke(dp(context, 1), (color and 0x00FFFFFF) or 0x66000000)
         }
@@ -85,6 +85,17 @@ internal object SvagaHubUi {
             else -> "месяцев"
         }
         return "$count $word"
+    }
+
+    /** Rectangle with 6dp corners instead of Material 3's stadium shape. */
+    fun rect(button: com.google.android.material.button.MaterialButton): com.google.android.material.button.MaterialButton = button.apply {
+        shapeAppearanceModel = com.google.android.material.shape.ShapeAppearanceModel.builder()
+            .setAllCornerSizes(dp(context, 6).toFloat()).build()
+    }
+
+    /** Chip with 4dp corners instead of a pill. */
+    fun rect(chip: com.google.android.material.chip.Chip): com.google.android.material.chip.Chip = chip.apply {
+        chipCornerRadius = dp(context, 4).toFloat()
     }
 
     fun dp(context: Context, value: Int): Int = (value * context.resources.displayMetrics.density).toInt()

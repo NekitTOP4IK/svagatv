@@ -27,7 +27,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="10dp"
-                app:cardCornerRadius="16dp"
+                app:cardCornerRadius="6dp"
                 app:cardElevation="0dp"
                 app:cardBackgroundColor="?attr/colorSecondaryContainer"
                 app:strokeWidth="0dp">
@@ -121,6 +121,7 @@
                     android:textColor="?android:attr/textColorSecondary" />
 
                 <com.google.android.material.button.MaterialButton
+                app:shapeAppearance="@style/SvagaRectShape"
                     android:id="@+id/emptyAction"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -141,7 +142,7 @@
                     android:layout_marginTop="12dp"
                     android:visibility="gone"
                     app:cardBackgroundColor="?attr/colorErrorContainer"
-                    app:cardCornerRadius="14dp"
+                    app:cardCornerRadius="6dp"
                     app:cardElevation="0dp"
                     app:strokeWidth="0dp">
 
@@ -160,7 +161,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
                     app:cardBackgroundColor="#18181B"
-                    app:cardCornerRadius="16dp"
+                    app:cardCornerRadius="6dp"
                     app:cardElevation="0dp"
                     app:strokeWidth="0dp">
 
@@ -229,6 +230,7 @@
                     app:singleSelection="true">
 
                     <com.google.android.material.button.MaterialButton
+                app:shapeAppearance="@style/SvagaRectShape"
                         android:id="@+id/modeNone"
                         style="?attr/materialButtonOutlinedStyle"
                         android:layout_width="0dp"
@@ -238,6 +240,7 @@
                         android:text="@string/svaga_style_mode_none" />
 
                     <com.google.android.material.button.MaterialButton
+                app:shapeAppearance="@style/SvagaRectShape"
                         android:id="@+id/modeColor"
                         style="?attr/materialButtonOutlinedStyle"
                         android:layout_width="0dp"
@@ -247,6 +250,7 @@
                         android:text="@string/svaga_style_mode_color" />
 
                     <com.google.android.material.button.MaterialButton
+                app:shapeAppearance="@style/SvagaRectShape"
                         android:id="@+id/modeGradient"
                         style="?attr/materialButtonOutlinedStyle"
                         android:layout_width="0dp"
@@ -256,6 +260,7 @@
                         android:text="@string/svaga_style_mode_gradient" />
 
                     <com.google.android.material.button.MaterialButton
+                app:shapeAppearance="@style/SvagaRectShape"
                         android:id="@+id/modePreset"
                         style="?attr/materialButtonOutlinedStyle"
                         android:layout_width="0dp"
@@ -359,6 +364,7 @@
                         app:singleSelection="true">
 
                         <com.google.android.material.button.MaterialButton
+                app:shapeAppearance="@style/SvagaRectShape"
                             android:id="@+id/gradientLinear"
                             style="?attr/materialButtonOutlinedStyle"
                             android:layout_width="wrap_content"
@@ -366,6 +372,7 @@
                             android:text="@string/svaga_style_gradient_linear" />
 
                         <com.google.android.material.button.MaterialButton
+                app:shapeAppearance="@style/SvagaRectShape"
                             android:id="@+id/gradientRadial"
                             style="?attr/materialButtonOutlinedStyle"
                             android:layout_width="wrap_content"
@@ -404,6 +411,7 @@
                         android:orientation="vertical" />
 
                     <com.google.android.material.button.MaterialButton
+                app:shapeAppearance="@style/SvagaRectShape"
                         android:id="@+id/addStop"
                         style="?attr/borderlessButtonStyle"
                         android:layout_width="wrap_content"
@@ -564,6 +572,7 @@
             tools:text="Есть несохранённые изменения" />
 
         <com.google.android.material.button.MaterialButton
+                app:shapeAppearance="@style/SvagaRectShape"
             android:id="@+id/resetButton"
             style="?attr/borderlessButtonStyle"
             android:layout_width="wrap_content"
@@ -571,6 +580,7 @@
             android:text="@string/svaga_style_reset" />
 
         <com.google.android.material.button.MaterialButton
+                app:shapeAppearance="@style/SvagaRectShape"
             android:id="@+id/saveButton"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"

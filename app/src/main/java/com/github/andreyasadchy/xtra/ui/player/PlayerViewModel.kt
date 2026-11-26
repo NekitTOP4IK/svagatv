@@ -147,6 +147,54 @@ class PlayerViewModel @Inject constructor(
     val loaded = MutableStateFlow(false)
     private val _isFollowing = MutableStateFlow<Boolean?>(null)
     val isFollowing: StateFlow<Boolean?> = _isFollowing
+
+    /** Go-live notifications for the followed channel (the panel's bell); null when unknown. */
+    private val _notificationsEnabled = MutableStateFlow<Boolean?>(null)
+    val notificationsEnabled: StateFlow<Boolean?> = _notificationsEnabled
+
+    /** The portrait player's streamer panel: stream, labels and leaderboards. */
+    val channelPanel = MutableStateFlow<com.github.andreyasadchy.xtra.model.ui.ChannelPanelInfo?>(null)
+    private var channelPanelLoadedAt = 0L
+    private val panelJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+    private var channelPanelLoading = false
+
+    /** Loads the panel at most once a minute; [headers] need no token, only a language. */
+    fun loadChannelPanel(login: String?, networkLibrary: String?, headers: Map<String, String>) {
+        if (login.isNullOrBlank() || channelPanelLoading) return
+        if (channelPanel.value?.login.equals(login, true) && System.currentTimeMillis() - channelPanelLoadedAt < 60_000) return
+        channelPanelLoading = true
+        viewModelScope.launch {
+            try {
+                val body = graphQLRepository.loadChannelPanel(networkLibrary, headers, login)
+                com.github.andreyasadchy.xtra.model.ui.ChannelPanelParser.parse(body, panelJson)?.let {
+                    channelPanel.value = it
+                    channelPanelLoadedAt = System.currentTimeMillis()
+                }
+            } catch (_: Exception) {
+            } finally {
+                channelPanelLoading = false
+            }
+        }
+    }
+
+    /** Turns go-live notifications on or off on Twitch for a channel you follow. */
+    fun toggleNotifications(channelId: String?, networkLibrary: String?, gqlHeaders: Map<String, String>, onError: (String?) -> Unit) {
+        val enabled = _notificationsEnabled.value ?: return
+        if (channelId.isNullOrBlank() || gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()) return
+        _notificationsEnabled.value = !enabled
+        viewModelScope.launch {
+            val error = try {
+                graphQLRepository.loadToggleNotificationsUser(networkLibrary, gqlHeaders, channelId, disableNotifications = enabled)
+                    .errors?.firstOrNull()?.message
+            } catch (e: Exception) {
+                e.message ?: ""
+            }
+            if (error != null) {
+                _notificationsEnabled.value = enabled
+                onError(error.takeIf { it.isNotBlank() })
+            }
+        }
+    }
     val follow = MutableStateFlow<Pair<Boolean, String?>?>(null)
 
     internal val clipCreation = MutableStateFlow<ClipCreationResult?>(null)
@@ -909,6 +957,7 @@ class PlayerViewModel @Inject constructor(
                                     login = channelLogin.takeIf { channelId.isBlank() },
                                 ).data?.user?.self?.follower
                                 _isFollowing.value = follower?.followedAt != null
+                                _notificationsEnabled.value = follower?.followedAt?.let { follower.notificationSettings?.isEnabled == true }
                             } catch (e: Exception) {
                                 val following = helixRepository.getUserFollows(
                                     networkLibrary = networkLibrary,

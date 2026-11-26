@@ -158,6 +158,60 @@
                 tools:text="game"
                 tools:visibility="visible" />
 
+            <!-- Twitch content classification ("Intended for certain audiences"): tap to expand. -->
+            <LinearLayout
+                android:id="@+id/contentLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_content_label"
+                android:clickable="true"
+                android:focusable="true"
+                android:orientation="vertical"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="6dp"
+                android:visibility="gone"
+                tools:visibility="visible">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:maxWidth="260dp"
+                        android:text="@string/content_label_title"
+                        android:textColor="@android:color/white"
+                        android:textSize="13sp"
+                        android:textStyle="bold" />
+
+                    <ImageView
+                        android:id="@+id/contentLabelChevron"
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_marginStart="6dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/baseline_expand_more_black_24"
+                        app:tint="@android:color/white" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/contentLabelDetails"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:maxWidth="280dp"
+                    android:textColor="@android:color/white"
+                    android:textColorLink="@android:color/white"
+                    android:textSize="12sp"
+                    android:visibility="gone"
+                    tools:text="Может содержать: Игра с рейтингом «Для взрослых»"
+                    tools:visibility="visible" />
+            </LinearLayout>
+
         </LinearLayout>
 
     </LinearLayout>

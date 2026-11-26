@@ -162,7 +162,7 @@ class AccountSheet : BottomSheetDialogFragment() {
 
     private fun card(build: LinearLayout.() -> Unit): View {
         val card = MaterialCardView(requireContext()).apply {
-            radius = dp(18).toFloat()
+            radius = dp(6).toFloat()
             cardElevation = 0f
             strokeWidth = dp(1)
             setStrokeColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOutlineVariant))
@@ -193,7 +193,7 @@ class AccountSheet : BottomSheetDialogFragment() {
     }
 
     private fun button(text: String, outlined: Boolean, onClick: () -> Unit) =
-        (if (outlined) MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle) else MaterialButton(requireContext())).apply {
+        SvagaHubUi.rect(if (outlined) MaterialButton(requireContext(), null, com.google.android.material.R.attr.materialButtonOutlinedStyle) else MaterialButton(requireContext())).apply {
             this.text = text
             setOnClickListener { onClick() }
         }

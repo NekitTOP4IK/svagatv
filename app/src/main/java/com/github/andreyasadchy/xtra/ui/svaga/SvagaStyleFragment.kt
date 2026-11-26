@@ -300,7 +300,7 @@ class SvagaStyleFragment : Fragment() {
             renderedChannels = names
             binding.channelChips.removeAllViews()
             state.channels.forEach { channel ->
-                val chip = Chip(requireContext()).apply {
+                val chip = SvagaHubUi.rect(Chip(requireContext())).apply {
                     id = View.generateViewId()
                     text = channel.channelName
                     isCheckable = true
@@ -428,7 +428,7 @@ class SvagaStyleFragment : Fragment() {
         if (draft.mode != Mode.GRADIENT) return@with
         rawGradientNote.isVisible = draft.rawGradient != null
         val spec = draft.gradient
-        gradientBar.background = gradientDrawable(spec, radiusDp = 10f)
+        gradientBar.background = gradientDrawable(spec, radiusDp = 6f)
         val typeId = if (spec.radial) R.id.gradientRadial else R.id.gradientLinear
         if (gradientTypeGroup.checkedButtonId != typeId) gradientTypeGroup.check(typeId)
         angleRow.isVisible = !spec.radial
@@ -510,7 +510,7 @@ class SvagaStyleFragment : Fragment() {
             val lock = unlocks.colorPreset(preset.id)
             val selected = draft.presetId == preset.id
             val card = MaterialCardView(requireContext()).apply {
-                radius = dp(14).toFloat()
+                radius = dp(6).toFloat()
                 cardElevation = 0f
                 setCardBackgroundColor(0xFF18181B.toInt())
                 strokeWidth = if (selected) dp(2) else dp(1)
@@ -589,7 +589,7 @@ class SvagaStyleFragment : Fragment() {
         binding.fontHint.text = if (!fontLock.unlocked) lockText(fontLock, unlocks.months) else null
     }
 
-    private fun fontChip(id: Int?, label: CharSequence, enabled: Boolean) = Chip(requireContext()).apply {
+    private fun fontChip(id: Int?, label: CharSequence, enabled: Boolean) = SvagaHubUi.rect(Chip(requireContext())).apply {
         this.id = View.generateViewId()
         text = label
         tag = id ?: NO_FONT

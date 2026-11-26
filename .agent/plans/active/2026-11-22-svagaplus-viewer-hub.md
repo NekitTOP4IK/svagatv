@@ -272,6 +272,21 @@ Human QA required for step 2 (Telegram linking):
 - [ ] Sign out, then link again: the site does not reuse the old site token
 - [ ] Dark and light app themes: banner and site page readable
 
+Human QA required for the portrait player panel:
+
+- [ ] Portrait live stream: tap video -> panel under video (avatar, name,
+      title, game, tags, Following, Notifications when followed, top board);
+      it hides with the controls; touching it keeps the controls up
+- [ ] Board switches gifts <-> Bits every 6 s and by swipe; one-board channels
+      stay on that board; channels with boards off show none
+- [ ] Following toggles (unfollow asks); bell toggles and survives reopen
+- [ ] "Предназначено для определенной аудитории" shows only on labelled
+      streams; tap expands Twitch's own label names in the app language
+- [ ] Landscape, minimized, floating chat, VoD/clip: no panel; overlay title
+      and channel name come back in landscape
+- [ ] Rewards: sheet closes after a successful redemption; a refusal shows
+      "Ответ Twitch: <code>"
+
 Human QA required for the Viewer Hub (step 3 first pass):
 
 - [ ] Settings -> Svaga+ -> "Центр зрителя" opens; signed out shows Connect
@@ -479,6 +494,28 @@ Human QA completed:
   per chat (anonymous request works). 7TV emote-set changes post "7TV · X
   добавил(а) смайлик [emote] (name)" lines (added/removed/renamed, max 5 per
   update). Avatar badge approved as size S with the cut-out ring.
+
+- 2026-11-26: Maintainer feedback batch (not built yet, built together later):
+  rewards sheet closes itself after a successful redemption; refusals show
+  Twitch's own code ("Ответ Twitch: …") to diagnose "Twitch rejected"; no
+  badges next to the streamer name in the player. Portrait player redesign
+  agreed from the official Twitch app screenshots: by default video + pinned
+  message + chat only; tapping the video shows Twitch-like controls over it
+  (collapse, content-classification label "Предназначено для …", share,
+  clip, sleep timer, settings; live dot + uptime + viewers; refresh, info)
+  and a streamer panel under it (avatar, name, title, game, tags, Follow,
+  Notifications if Twitch allows it, top gifters/Bits leaderboard switching
+  by itself or by swipe). Paid buttons (Subscribe, Gift, Bits) are left out.
+  The chat bar keeps the points block and rounded message box.
+  Content-classification label (maintainer screenshots of twitch.tv): a
+  dropdown over the video, collapsed "Предназначено для определенной
+  аудитории ⌄"; expanded adds "Может содержать: <labels>" and "Управляйте
+  предпочтениями по материалам в настройках" (link to Twitch's content
+  preferences). Labels change and are added by Twitch, so they always come
+  from the API: `Stream.contentClassificationLabels { id localizedName }`
+  with an `Accept-Language` header so names arrive in the app language;
+  shown only when the stream has labels. Style rule: rectangles with 3-6px
+  corners, no pills, everywhere in the new UI.
 
 ## Decisions
 

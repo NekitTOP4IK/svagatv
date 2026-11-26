@@ -104,7 +104,7 @@ internal class PlayerDebugPanel(
             orientation = LinearLayout.VERTICAL
             setPadding(dp(10), dp(8), dp(10), dp(10))
             background = GradientDrawable().apply {
-                cornerRadius = dp(14).toFloat()
+                cornerRadius = dp(6).toFloat()
                 setColor(Color.argb(232, 14, 14, 18))
                 setStroke(dp(1), Color.argb(60, 255, 255, 255))
             }
@@ -344,7 +344,7 @@ internal class PlayerDebugPanel(
     }
 
     private fun pill(color: Int) = GradientDrawable().apply {
-        cornerRadius = dp(12).toFloat()
+        cornerRadius = dp(4).toFloat()
         setColor(color)
     }
 

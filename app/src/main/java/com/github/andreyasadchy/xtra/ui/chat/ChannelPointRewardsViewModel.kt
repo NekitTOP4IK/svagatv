@@ -35,6 +35,8 @@ internal data class ChannelPointRewardsState(
     val sending: Boolean = false,
     val notice: RewardNotice? = null,
     val blockedRewardIds: Set<String> = emptySet(),
+    /** Twitch's own error code or message for the last refusal, shown with the notice. */
+    val detail: String? = null,
 )
 
 @HiltViewModel
@@ -49,6 +51,11 @@ class ChannelPointRewardsViewModel @Inject constructor(
     private var session: ChannelPointRewardsSession? = null
     private var job: Job? = null
     private var revision = 0L
+
+    /** The sheet closed itself after a successful redemption; the next opening loads fresh. */
+    internal fun acknowledgeSuccess() {
+        if (_state.value.notice == RewardNotice.SUCCESS) _state.value = ChannelPointRewardsState()
+    }
 
     internal fun open(newSession: ChannelPointRewardsSession) {
         if (session != newSession) {
@@ -165,6 +172,7 @@ class ChannelPointRewardsViewModel @Inject constructor(
                     // Require a fresh read before another purchase, never invent a balance.
                     notice = when (outcome) { Outcome.SUCCESS -> RewardNotice.SUCCESS; Outcome.REJECTED -> RewardNotice.REJECTED; Outcome.UNKNOWN -> RewardNotice.UNKNOWN },
                     blockedRewardIds = if (outcome == Outcome.UNKNOWN) setOf(reward.id) else emptySet(),
+                    detail = if (outcome == Outcome.SUCCESS) null else response.detail(),
                 )
             } catch (e: CancellationException) {
                 if (session == currentSession && revision == requestRevision) {

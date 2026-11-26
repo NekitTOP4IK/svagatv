@@ -16,6 +16,7 @@ import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.toColorInt
@@ -132,6 +133,13 @@ class ChannelPointsDialog : BottomSheetDialogFragment() {
 
     private fun render(state: ChannelPointRewardsState) {
         val binding = binding ?: return
+        // A redeemed reward closes the sheet, like Twitch; the toast confirms it.
+        if (state.notice == RewardNotice.SUCCESS) {
+            viewModel.acknowledgeSuccess()
+            context?.let { Toast.makeText(it, R.string.channel_rewards_success, Toast.LENGTH_SHORT).show() }
+            dismissAllowingStateLoss()
+            return
+        }
         val number = NumberFormat.getIntegerInstance()
         val catalog = state.catalog
         val reward = state.selected
@@ -207,7 +215,7 @@ class ChannelPointsDialog : BottomSheetDialogFragment() {
             else -> Tone.NEUTRAL
         }
         binding.statusCard.isVisible = status != null
-        binding.status.text = status?.let { getString(it) }
+        binding.status.text = status?.let { getString(it) + (state.detail?.let { code -> "\n" + getString(R.string.channel_rewards_twitch_code, code) } ?: "") }
         val (bg, fg) = when (tone) {
             Tone.GOOD -> 0x2668D391 to 0xFF68D391.toInt()
             Tone.BAD -> MaterialColors.getColor(binding.statusCard, com.google.android.material.R.attr.colorErrorContainer) to
@@ -264,7 +272,7 @@ class ChannelPointsDialog : BottomSheetDialogFragment() {
     private fun tile(option: ChannelPointRewardOption, reason: String?, number: NumberFormat, enabled: Boolean): View {
         val ctx = requireContext()
         val card = MaterialCardView(ctx).apply {
-            radius = dp(16).toFloat()
+            radius = dp(6).toFloat()
             cardElevation = 0f
             strokeWidth = 0
             setCardBackgroundColor(tileColor(option))

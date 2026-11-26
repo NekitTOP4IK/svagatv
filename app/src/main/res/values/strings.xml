@@ -960,6 +960,22 @@
     <string name="channel_rewards_paused" tools:ignore="MissingTranslation">Paused</string>
     <string name="channel_rewards_out_of_stock" tools:ignore="MissingTranslation">Sold out</string>
     <string name="channel_rewards_cooldown" tools:ignore="MissingTranslation">Cooling down</string>
+    <string name="content_label_title" tools:ignore="MissingTranslation">Intended for certain audiences</string>
+    <string name="content_label_contains" tools:ignore="MissingTranslation">May contain: %1$s</string>
+    <string name="content_label_manage" tools:ignore="MissingTranslation">Manage content preferences in %1$s.</string>
+    <string name="content_label_settings" tools:ignore="MissingTranslation">settings</string>
+    <string name="streamer_panel_follow" tools:ignore="MissingTranslation">Following</string>
+    <string name="streamer_panel_notifications" tools:ignore="MissingTranslation">Notifications</string>
+    <string name="streamer_panel_open_channel" tools:ignore="MissingTranslation">Open channel</string>
+    <string name="streamer_panel_top_gifts" tools:ignore="MissingTranslation">Top gifters</string>
+    <string name="streamer_panel_top_bits" tools:ignore="MissingTranslation">Top cheerers</string>
+    <string name="streamer_panel_gifts" tools:ignore="MissingTranslation">%1$s gifts</string>
+    <string name="streamer_panel_bits" tools:ignore="MissingTranslation">%1$s Bits</string>
+    <string name="streamer_panel_bell_on" tools:ignore="MissingTranslation">Notifications on</string>
+    <string name="streamer_panel_bell_off" tools:ignore="MissingTranslation">Notifications off</string>
+    <string name="streamer_panel_bell_needs_follow" tools:ignore="MissingTranslation">Follow the channel to get notifications</string>
+    <string name="streamer_panel_bell_failed" tools:ignore="MissingTranslation">Could not change notifications</string>
+    <string name="channel_rewards_twitch_code" tools:ignore="MissingTranslation">Twitch: %1$s</string>
     <string name="chat_input_hint" tools:ignore="MissingTranslation">Send a message</string>
     <string name="points_thousands" tools:ignore="MissingTranslation">%1$sK</string>
     <string name="points_millions" tools:ignore="MissingTranslation">%1$sM</string>

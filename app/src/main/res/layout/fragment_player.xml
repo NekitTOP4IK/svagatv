@@ -97,6 +97,10 @@
                 android:layout_height="match_parent"
                 android:orientation="vertical">
 
+                <include
+                    android:id="@+id/streamerPanelInclude"
+                    layout="@layout/layout_streamer_panel" />
+
                 <FrameLayout
                     android:id="@+id/chatFragmentContainer"
                     android:layout_width="match_parent"

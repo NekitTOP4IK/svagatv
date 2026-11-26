@@ -142,6 +142,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.max
@@ -374,13 +375,182 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     @Inject
     lateinit var svagaFontManager: SvagaFontManager
 
+    private var streamerPanel: StreamerPanelBinder? = null
+    private var contentLabelExpanded = false
+
+    /** Overlay texts hidden while the portrait panel shows the same info, with their prior visibility. */
+    private val hiddenOverlayInfo = mutableMapOf<View, Int>()
+
+    /** Twitch-like panel under the video in portrait, shown together with the controls. */
+    private fun setupStreamerPanel(displayName: String?) {
+        if (videoType != STREAM || streamerPanel != null) return
+        val panel = StreamerPanelBinder(
+            binding = binding.streamerPanelInclude,
+            onFollow = { onPanelFollowClicked(displayName) },
+            onBell = ::onPanelBellClicked,
+            onOpenChannel = ::openChannelFromPanel,
+            onInteraction = ::keepControlsVisible,
+        )
+        streamerPanel = panel
+        binding.playerControls.contentLabel.setOnClickListener {
+            contentLabelExpanded = !contentLabelExpanded
+            renderContentLabel(viewModel.channelPanel.value?.contentLabels.orEmpty())
+            keepControlsVisible()
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    viewModel.channelPanel.collectLatest { info ->
+                        if (info != null) {
+                            streamerPanel?.render(info)
+                            renderContentLabel(info.contentLabels)
+                        }
+                    }
+                }
+                launch { viewModel.isFollowing.collectLatest { streamerPanel?.renderFollow(it) } }
+                launch {
+                    combine(viewModel.notificationsEnabled, viewModel.isFollowing) { bell, following -> bell.takeIf { following == true } }
+                        .collectLatest { streamerPanel?.renderBell(it) }
+                }
+            }
+        }
+        loadChannelPanel()
+    }
+
+    private fun loadChannelPanel() {
+        viewModel.loadChannelPanel(
+            requireArguments().getString(KEY_CHANNEL_LOGIN),
+            requireContext().prefs().getString(C.NETWORK_LIBRARY, "OkHttp"),
+            // No token needed; the language makes Twitch localize the content labels.
+            TwitchApiHelper.getGQLHeaders(requireContext()) + ("Accept-Language" to java.util.Locale.getDefault().toLanguageTag()),
+        )
+    }
+
+    /** Shows the portrait panel with the controls (live, maximized, chat below); hides it otherwise. */
+    private fun onControlsShown(visible: Boolean) {
+        val panel = streamerPanel ?: return
+        val b = _binding ?: return
+        val show = visible && isPortrait && isMaximized && videoType == STREAM && !isFloatingChatEnabled && b.chatLayout.isVisible
+        b.streamerPanelInclude.root.isVisible = show
+        panel.setShown(show)
+        setOverlayInfoHidden(show)
+        if (show) loadChannelPanel()
+    }
+
+    private fun setOverlayInfoHidden(hidden: Boolean) {
+        val controls = _binding?.playerControls ?: return
+        val views = listOf(controls.channel, controls.title, controls.category)
+        if (hidden) {
+            views.forEach { view ->
+                if (view !in hiddenOverlayInfo) hiddenOverlayInfo[view] = view.visibility
+                view.visibility = View.GONE
+            }
+        } else {
+            hiddenOverlayInfo.forEach { (view, visibility) -> view.visibility = visibility }
+            hiddenOverlayInfo.clear()
+        }
+    }
+
+    /** Keeps the controls (and the panel) on screen while the viewer uses the panel. */
+    private fun keepControlsVisible() {
+        val root = _binding?.playerControls?.root ?: return
+        root.removeCallbacks(controllerHideAction)
+        if (controllerAutoHide && controllerHideOnTouch) root.postDelayed(controllerHideAction, PANEL_HIDE_DELAY_MS)
+    }
+
+    /** Twitch's own labels; the dropdown is shown only when the stream has any. */
+    private fun renderContentLabel(labels: List<String>) {
+        val controls = _binding?.playerControls ?: return
+        controls.contentLabel.isVisible = labels.isNotEmpty()
+        if (labels.isEmpty()) return
+        controls.contentLabelChevron.rotation = if (contentLabelExpanded) 180f else 0f
+        controls.contentLabelDetails.isVisible = contentLabelExpanded
+        if (!contentLabelExpanded) return
+        val settingsWord = getString(R.string.content_label_settings)
+        val text = SpannableStringBuilder()
+            .append(getString(R.string.content_label_contains, labels.joinToString(", ")))
+            .append("\n\n")
+        val manage = getString(R.string.content_label_manage, settingsWord)
+        val start = text.length + manage.indexOf(settingsWord)
+        text.append(manage)
+        if (start >= text.length - manage.length) {
+            text.setSpan(object : android.text.style.ClickableSpan() {
+                override fun onClick(widget: View) {
+                    try {
+                        startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(TWITCH_SETTINGS_URL)))
+                    } catch (_: Exception) {
+                    }
+                }
+            }, start, start + settingsWord.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        controls.contentLabelDetails.text = text
+        controls.contentLabelDetails.movementMethod = android.text.method.LinkMovementMethod.getInstance()
+    }
+
+    private fun onPanelBellClicked() {
+        viewModel.toggleNotifications(
+            requireArguments().getString(KEY_CHANNEL_ID),
+            requireContext().prefs().getString(C.NETWORK_LIBRARY, "OkHttp"),
+            TwitchApiHelper.getGQLHeaders(requireContext(), true),
+        ) { error ->
+            context?.let { android.widget.Toast.makeText(it, error ?: getString(R.string.streamer_panel_bell_failed), android.widget.Toast.LENGTH_SHORT).show() }
+        }
+    }
+
+    private fun openChannelFromPanel() {
+        findNavController().navigate(
+            ChannelPagerFragmentDirections.actionGlobalChannelPagerFragment(
+                channelId = requireArguments().getString(KEY_CHANNEL_ID),
+                channelLogin = requireArguments().getString(KEY_CHANNEL_LOGIN),
+                channelName = requireArguments().getString(KEY_CHANNEL_NAME),
+            )
+        )
+        minimize()
+    }
+
+    /** The player's follow action, shared by the panel (same rules as the overlay heart). */
+    private fun onPanelFollowClicked(displayName: String?) {
+        val setting = requireContext().prefs().getString(C.UI_FOLLOW_BUTTON, "0")?.toIntOrNull() ?: 0
+        val following = viewModel.isFollowing.value ?: return
+        if (following) {
+            requireContext().getAlertDialogBuilder()
+                .setMessage(getString(R.string.unfollow_channel, displayName))
+                .setNegativeButton(getString(R.string.no), null)
+                .setPositiveButton(getString(R.string.yes)) { _, _ ->
+                    viewModel.deleteFollowChannel(
+                        requireContext().tokenPrefs().getString(C.USER_ID, null),
+                        requireArguments().getString(KEY_CHANNEL_ID),
+                        setting,
+                        requireContext().prefs().getString(C.NETWORK_LIBRARY, "OkHttp"),
+                        TwitchApiHelper.getGQLHeaders(requireContext(), true),
+                        requireContext().prefs().getBoolean(C.ENABLE_INTEGRITY, false),
+                    )
+                }
+                .show()
+        } else {
+            viewModel.saveFollowChannel(
+                requireContext().tokenPrefs().getString(C.USER_ID, null),
+                requireArguments().getString(KEY_CHANNEL_ID),
+                requireArguments().getString(KEY_CHANNEL_LOGIN),
+                requireArguments().getString(KEY_CHANNEL_NAME),
+                setting,
+                requireContext().prefs().getBoolean(C.LIVE_NOTIFICATIONS_ENABLED, false),
+                !requireContext().prefs().getBoolean(C.UI_ACTIVATE_NOTIFICATIONS_WHEN_FOLLOWING, true),
+                requireArguments().getString(KEY_STARTED_AT),
+                requireContext().prefs().getString(C.NETWORK_LIBRARY, "OkHttp"),
+                TwitchApiHelper.getGQLHeaders(requireContext(), true),
+                requireContext().prefs().getBoolean(C.ENABLE_INTEGRITY, false),
+            )
+        }
+    }
+
     private var channelTitleJob: Job? = null
     private var channelTitleKey: String? = null
 
     /**
      * Shows the channel name like a chat nickname: the streamer's Svaga+ style, else their
-     * Twitch chat colour (learned from their messages), with the broadcaster and Svaga+
-     * badges. Re-checked every few seconds; the view only changes when the look does.
+     * Twitch chat colour (learned from their messages), without badges. Re-checked every few
+     * seconds; the view only changes when the look does.
      */
     private fun startChannelTitleStyling(displayName: String?) {
         if (displayName.isNullOrBlank()) return
@@ -397,38 +567,18 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         }
     }
 
-    private suspend fun styleChannelTitle(login: String, displayName: String) {
+    private fun styleChannelTitle(login: String, displayName: String) {
         val view = _binding?.playerControls?.channel ?: return
         val profile = svagaRepository.getViewerProfile(login, login)
-        val look = chatFragment?.broadcasterLook()
-        val badgeUrls = listOfNotNull(look?.second) + profile?.badges.orEmpty().map { it.url }
-        val key = listOf(profile?.nameCss, profile?.nameColor, profile?.fontPresetId, look?.first, badgeUrls.joinToString()).joinToString("|")
+        val twitchColor = chatFragment?.broadcasterLook()?.first
+        val key = listOf(profile?.nameCss, profile?.nameColor, profile?.fontPresetId, twitchColor).joinToString("|")
         if (key == channelTitleKey) return
         channelTitleKey = key
-        val twitchColor = look?.first?.let { runCatching { it.toColorInt() }.getOrNull() }
-        val name = SvagaNamePreview.render(
+        val color = twitchColor?.let { runCatching { it.toColorInt() }.getOrNull() }
+        view.text = SvagaNamePreview.render(
             displayName, profile?.nameCss, profile?.fontPresetId?.toIntOrNull(), svagaFontManager,
-            fallbackColor = profile?.nameColor ?: twitchColor ?: android.graphics.Color.WHITE, bold = false,
+            fallbackColor = profile?.nameColor ?: color ?: android.graphics.Color.WHITE, bold = false,
         )
-        val size = (view.textSize * 0.95f).toInt().coerceAtLeast(1)
-        val badges = badgeUrls.mapNotNull { url ->
-            try {
-                val result = requireContext().imageLoader.execute(ImageRequest.Builder(requireContext()).data(url).build())
-                result.image?.asDrawable(resources)?.apply { setBounds(0, 0, size, size) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                null
-            }
-        }
-        val text = SpannableStringBuilder()
-        badges.forEach { drawable ->
-            val start = text.length
-            text.append("  ")
-            text.setSpan(ImageSpan(drawable, ImageSpan.ALIGN_BASELINE), start, start + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        }
-        text.append(name)
-        if (_binding?.playerControls?.channel === view) view.text = text
     }
 
     private var liveRewindDiscovery: Job? = null
@@ -1732,6 +1882,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                         minimize()
                     }
                 }
+                setupStreamerPanel(displayName)
                 val titleText = requireArguments().getString(KEY_TITLE)
                 if (!titleText.isNullOrBlank() && requireContext().prefs().getBoolean(C.PLAYER_TITLE, true)) {
                     title.visibility = View.VISIBLE
@@ -2234,6 +2385,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 }
                 playerLayout.isPortrait = true
                 chatLayout.isPortrait = true
+                onControlsShown(playerControls.root.isVisible)
                 with(playerControls) {
                     if (requireContext().prefs().getBoolean(C.PLAYER_FULLSCREEN, true)) {
                         fullscreen.visibility = View.VISIBLE
@@ -2315,6 +2467,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 }
                 playerLayout.isPortrait = false
                 chatLayout.isPortrait = false
+                onControlsShown(playerControls.root.isVisible)
                 with(playerControls) {
                     if (requireContext().prefs().getBoolean(C.PLAYER_FULLSCREEN, true)) {
                         fullscreen.visibility = View.VISIBLE
@@ -3437,6 +3590,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                                 if (view != null) {
                                     binding.playerControls.root.visibility = View.VISIBLE
                                     updateChatButtonIcon()
+                                    onControlsShown(true)
                                 }
                             }
 
@@ -3468,6 +3622,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 binding.playerControls.root.alpha = 1f
                 binding.playerControls.root.visibility = View.VISIBLE
                 updateChatButtonIcon()
+                onControlsShown(true)
                 // Also show floating chat controls if floating chat is active
                 if (isFloatingChatEnabled) {
                     binding.dragHandleZone.alpha = 1f
@@ -3499,6 +3654,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                             setListener(null)
                             if (view != null) {
                                 binding.playerControls.root.visibility = View.GONE
+                                onControlsShown(false)
                             }
                         }
                     }
@@ -3514,6 +3670,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 controllerAnimation?.cancel()
                 binding.playerControls.root.alpha = 0f
                 binding.playerControls.root.visibility = View.GONE
+                onControlsShown(false)
                 // Also hide floating chat controls if floating chat is active
                 if (isFloatingChatEnabled) {
                     binding.dragHandleZone.alpha = 0f
@@ -4048,6 +4205,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 controllerAnimation?.cancel()
                 binding.playerControls.root.alpha = 0f
                 binding.playerControls.root.visibility = View.GONE
+                onControlsShown(false)
                 // player dialog, including the gesture guide (only its button marks it seen)
                 (childFragmentManager.findFragmentByTag("closeOnPip") as? DialogFragment)?.dismiss()
                 // player chat message dialog
@@ -4623,6 +4781,8 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     }
 
     companion object {
+        private const val PANEL_HIDE_DELAY_MS = 6_000L
+        private const val TWITCH_SETTINGS_URL = "https://www.twitch.tv/settings/profile"
         private val TV_NAVIGATION_KEYS = setOf(
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
             KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,

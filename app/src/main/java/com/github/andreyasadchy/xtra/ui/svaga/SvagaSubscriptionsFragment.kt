@@ -66,7 +66,7 @@ class SvagaSubscriptionsFragment : Fragment() {
         when {
             account != null && !account.telegramLinked -> {
                 column.addView(message(getString(R.string.svaga_style_empty_tg_text)))
-                column.addView(MaterialButton(requireContext()).apply {
+                column.addView(SvagaHubUi.rect(MaterialButton(requireContext())).apply {
                     setText(R.string.svaga_tg_link_action)
                     setOnClickListener { SvagaAuthDialog.showOnce(childFragmentManager, SvagaAuthDialog.linkTelegram()) }
                 }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
@@ -88,7 +88,7 @@ class SvagaSubscriptionsFragment : Fragment() {
     private fun card(sub: SvagaSubscription, creditCount: Int, creditMonths: Int): View {
         val ctx = requireContext()
         val card = MaterialCardView(ctx).apply {
-            radius = dp(18).toFloat()
+            radius = dp(6).toFloat()
             cardElevation = 0f
             strokeWidth = dp(1)
             setStrokeColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOutlineVariant))
@@ -173,7 +173,7 @@ class SvagaSubscriptionsFragment : Fragment() {
         })
         box.addView(LinearProgressIndicator(ctx).apply {
             max = 1000
-            trackCornerRadius = dp(4)
+            trackCornerRadius = dp(2)
             trackThickness = dp(6)
             progress = if (next == null) 1000 else {
                 val span = (next.monthsRequired - previous).coerceAtLeast(1)

@@ -35,6 +35,7 @@ import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
 import com.github.andreyasadchy.xtra.R
 import com.google.android.material.button.MaterialButton
+import com.github.andreyasadchy.xtra.ui.svaga.SvagaHubUi
 import com.google.android.material.color.MaterialColors
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Job
@@ -136,8 +137,8 @@ class SvagaAuthDialog : DialogFragment() {
             setPadding(dp(12f), 0, dp(12f), dp(8f))
             isVisible = false
         }
-        val secondary = MaterialButton(ctx, null, androidx.appcompat.R.attr.borderlessButtonStyle)
-        val primary = MaterialButton(ctx)
+        val secondary = SvagaHubUi.rect(MaterialButton(ctx, null, androidx.appcompat.R.attr.borderlessButtonStyle))
+        val primary = SvagaHubUi.rect(MaterialButton(ctx))
         actions.addView(secondary)
         actions.addView(primary, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             marginStart = dp(8f)

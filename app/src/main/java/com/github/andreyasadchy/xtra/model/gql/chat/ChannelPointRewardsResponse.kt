@@ -158,6 +158,12 @@ class ChannelPointRewardRedemptionResponse(val errors: List<Error>? = null, val 
         }
     }
 
+    /** What Twitch said, for the rejection message (error code or GraphQL message). */
+    fun detail(): String? {
+        val payload = data?.redeemCommunityPointsCustomReward ?: data?.sendHighlightedChatMessage
+        return payload?.error?.code ?: errors?.firstOrNull()?.message
+    }
+
     enum class Outcome { SUCCESS, REJECTED, UNKNOWN }
 
     companion object {

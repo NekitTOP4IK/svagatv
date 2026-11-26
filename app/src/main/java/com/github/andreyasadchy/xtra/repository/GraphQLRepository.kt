@@ -1310,6 +1310,16 @@ class GraphQLRepository @Inject constructor(
         json.decodeFromString<ErrorResponse>(sendPersistedQuery(networkLibrary, headers, body))
     }
 
+    /** The portrait player's streamer panel ([ChannelPanelParser.QUERY]); raw query, anonymous is fine. */
+    suspend fun loadChannelPanel(networkLibrary: String?, headers: Map<String, String>, login: String): String = withContext(Dispatchers.IO) {
+        val body = buildJsonObject {
+            put("operationName", "ChannelPanel")
+            put("query", com.github.andreyasadchy.xtra.model.ui.ChannelPanelParser.QUERY)
+            putJsonObject("variables") { put("login", login) }
+        }.toString()
+        sendPersistedQuery(networkLibrary, headers, body)
+    }
+
     suspend fun loadToggleNotificationsUser(networkLibrary: String?, headers: Map<String, String>, userId: String?, disableNotifications: Boolean): ErrorResponse = withContext(Dispatchers.IO) {
         val body = buildJsonObject {
             putJsonObject("extensions") {
