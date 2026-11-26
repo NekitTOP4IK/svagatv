@@ -428,11 +428,17 @@ window insets still require the human player matrix below.
 ## Live rewind controls
 
 The live-rewind button is available for maximized live streams in portrait and
-landscape. Portrait uses a separate stats row below the actions so uptime/viewer
-count do not overlap optional volume/audio controls. The center play/pause shifts
-up only as needed to clear that row. Rotation restores the original landscape
-rules; minimized players and recording replays do not get a live-rewind button.
-`PlayerLiveRewindControlsTest` renders compact/RTL/200% text and landscape controls.
+landscape. A maximized portrait live stream follows Twitch's portrait player: the
+live dot, uptime and viewers sit at the bottom start, the action buttons (restart,
+rewind, volume/audio, keyboard, fullscreen) at the bottom end on the same line,
+the clip button joins the top actions, and play/pause stays centred. The actions
+fill only the space next to the counts, so on very narrow players with every
+optional button on, the first ones are cut off rather than overlapping the counts.
+Other cases (portrait VoD, minimized) keep the separate stats row below the actions,
+with play/pause shifted up only as needed. Rotation restores the XML rules and the
+clip button's place; recording replays do not get a live-rewind button.
+`PlayerLiveRewindControlsTest` renders the Twitch portrait arrangement (LTR/RTL),
+compact/RTL/200% text and landscape controls.
 
 Unless the local rewind buffer below covers a request, every preset, including the last
 3 minutes, plays the broadcast's recording. Twitch's

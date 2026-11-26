@@ -981,8 +981,10 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
 
     private fun updateFullscreenLiveRewind() {
         val show = !isRemotePlayback() && LiveRewind.shouldShowFullscreenLiveRewind(videoType, liveRewindOrigin() != null, isMaximized)
-        binding.playerControls.bindLiveRewindButton(show, isPortrait) { showLiveRewindOptions() }
-        // Shares the rewind row, which is what keeps it clear of the uptime and viewer counts.
+        // Portrait live uses Twitch's arrangement: counts bottom start, actions bottom end, clip on top.
+        val twitchLayout = isPortrait && isMaximized && videoType == STREAM
+        binding.playerControls.bindLiveRewindButton(show, isPortrait, twitchLayout) { showLiveRewindOptions() }
+        // Shares the rewind row (or the top actions in portrait live), clear of the uptime and viewer counts.
         binding.playerControls.createClipButton.isVisible = show && canCreateClip() && requireContext().prefs().getBoolean(C.PLAYER_CLIP_BUTTON, false)
         binding.playerControls.createClipButton.setOnClickListener { createClip() }
     }

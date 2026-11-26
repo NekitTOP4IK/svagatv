@@ -806,8 +806,6 @@
     <string name="streamer_panel_follow">Отслеживаемое</string>
     <string name="streamer_panel_notifications">Уведомления</string>
     <string name="streamer_panel_open_channel">Открыть канал</string>
-    <string name="streamer_panel_top_gifts">Топ дарителей</string>
-    <string name="streamer_panel_top_bits">Топ Bits</string>
     <string name="streamer_panel_gifts">%1$s подарков</string>
     <string name="streamer_panel_bits">%1$s Bits</string>
     <string name="streamer_panel_bell_on">Уведомления включены</string>

@@ -965,8 +965,6 @@
     <string name="streamer_panel_follow" tools:ignore="MissingTranslation">Following</string>
     <string name="streamer_panel_notifications" tools:ignore="MissingTranslation">Notifications</string>
     <string name="streamer_panel_open_channel" tools:ignore="MissingTranslation">Open channel</string>
-    <string name="streamer_panel_top_gifts" tools:ignore="MissingTranslation">Top gifters</string>
-    <string name="streamer_panel_top_bits" tools:ignore="MissingTranslation">Top cheerers</string>
     <string name="streamer_panel_gifts" tools:ignore="MissingTranslation">%1$s gifts</string>
     <string name="streamer_panel_bits" tools:ignore="MissingTranslation">%1$s Bits</string>
     <string name="streamer_panel_bell_on" tools:ignore="MissingTranslation">Notifications on</string>

@@ -142,7 +142,6 @@ internal class StreamerPanelBinder(
         val leaders = if (showingBits) panel.bitsLeaders else panel.giftLeaders
         binding.panelBoard.isVisible = leaders.isNotEmpty()
         if (leaders.isEmpty()) return
-        binding.panelBoardTitle.setText(if (showingBits) R.string.streamer_panel_top_bits else R.string.streamer_panel_top_gifts)
         val row = binding.panelBoardRow
         row.removeAllViews()
         val number = NumberFormat.getIntegerInstance()

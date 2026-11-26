@@ -147,19 +147,10 @@
         android:paddingHorizontal="10dp"
         android:paddingVertical="6dp">
 
-        <TextView
-            android:id="@+id/panelBoardTitle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:textAppearance="?attr/textAppearanceLabelSmall"
-            android:textColor="?android:attr/textColorSecondary"
-            tools:text="Топ подарков" />
-
         <LinearLayout
             android:id="@+id/panelBoardRow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
             android:orientation="horizontal" />
     </LinearLayout>
 </LinearLayout>

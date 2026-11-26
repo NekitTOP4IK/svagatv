@@ -6,4 +6,6 @@
     <item name="feedbackPlacement" type="id" />
     <!-- Whole-panel scroll viewport inside the shared player popup host. -->
     <item name="playerPopupViewport" type="id" />
+    <!-- Keyed tag on the player controls holding the XML placement of the bottom rows. -->
+    <item name="playerControlsDefaults" type="id" />
 </resources>
