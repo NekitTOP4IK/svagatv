@@ -81,6 +81,16 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import com.github.andreyasadchy.xtra.R
+import com.github.andreyasadchy.xtra.svagaplus.SvagaRepository
+import com.github.andreyasadchy.xtra.svagaplus.SvagaFontManager
+import com.github.andreyasadchy.xtra.ui.svaga.SvagaNamePreview
+import coil3.imageLoader
+import coil3.request.ImageRequest
+import coil3.asDrawable
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ImageSpan
+import androidx.core.graphics.toColorInt
 import com.github.andreyasadchy.xtra.ui.player.debug.PlayerDebugPanel
 import com.github.andreyasadchy.xtra.devtools.DebugSection
 import com.github.andreyasadchy.xtra.databinding.DialogClipCreatedBinding
@@ -357,6 +367,69 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
 
     @Inject
     lateinit var liveDvr: LiveDvr
+
+    @Inject
+    lateinit var svagaRepository: SvagaRepository
+
+    @Inject
+    lateinit var svagaFontManager: SvagaFontManager
+
+    private var channelTitleJob: Job? = null
+    private var channelTitleKey: String? = null
+
+    /**
+     * Shows the channel name like a chat nickname: the streamer's Svaga+ style, else their
+     * Twitch chat colour (learned from their messages), with the broadcaster and Svaga+
+     * badges. Re-checked every few seconds; the view only changes when the look does.
+     */
+    private fun startChannelTitleStyling(displayName: String?) {
+        if (displayName.isNullOrBlank()) return
+        val login = requireArguments().getString(KEY_CHANNEL_LOGIN) ?: return
+        channelTitleJob?.cancel()
+        channelTitleKey = null
+        channelTitleJob = viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    styleChannelTitle(login, displayName)
+                    delay(3_000)
+                }
+            }
+        }
+    }
+
+    private suspend fun styleChannelTitle(login: String, displayName: String) {
+        val view = _binding?.playerControls?.channel ?: return
+        val profile = svagaRepository.getViewerProfile(login, login)
+        val look = chatFragment?.broadcasterLook()
+        val badgeUrls = listOfNotNull(look?.second) + profile?.badges.orEmpty().map { it.url }
+        val key = listOf(profile?.nameCss, profile?.nameColor, profile?.fontPresetId, look?.first, badgeUrls.joinToString()).joinToString("|")
+        if (key == channelTitleKey) return
+        channelTitleKey = key
+        val twitchColor = look?.first?.let { runCatching { it.toColorInt() }.getOrNull() }
+        val name = SvagaNamePreview.render(
+            displayName, profile?.nameCss, profile?.fontPresetId?.toIntOrNull(), svagaFontManager,
+            fallbackColor = profile?.nameColor ?: twitchColor ?: android.graphics.Color.WHITE, bold = false,
+        )
+        val size = (view.textSize * 0.95f).toInt().coerceAtLeast(1)
+        val badges = badgeUrls.mapNotNull { url ->
+            try {
+                val result = requireContext().imageLoader.execute(ImageRequest.Builder(requireContext()).data(url).build())
+                result.image?.asDrawable(resources)?.apply { setBounds(0, 0, size, size) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        }
+        val text = SpannableStringBuilder()
+        badges.forEach { drawable ->
+            val start = text.length
+            text.append("  ")
+            text.setSpan(ImageSpan(drawable, ImageSpan.ALIGN_BASELINE), start, start + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        text.append(name)
+        if (_binding?.playerControls?.channel === view) view.text = text
+    }
 
     private var liveRewindDiscovery: Job? = null
     private var liveRewindStartup: Job? = null
@@ -1647,6 +1720,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 if (requireContext().prefs().getBoolean(C.PLAYER_CHANNEL, true)) {
                     channel.visibility = View.VISIBLE
                     channel.text = displayName
+                    startChannelTitleStyling(displayName)
                     channel.setOnClickListener {
                         findNavController().navigate(
                             ChannelPagerFragmentDirections.actionGlobalChannelPagerFragment(

@@ -143,6 +143,16 @@ class ChatViewModel : ViewModel {
     var autoReconnect = true
     internal val debugTracker = ChatDebugTracker()
 
+    /** The streamer's Twitch chat colour, learned from their own messages; styles the player title. */
+    @Volatile
+    var broadcasterColor: String? = null
+        private set
+
+    /** Twitch's broadcaster badge image, for the player title. */
+    fun broadcasterBadgeUrl(): String? = synchronized(globalBadges) {
+        globalBadges.find { it.setId == "broadcaster" }?.let { it.url2x ?: it.url1x ?: it.url4x }
+    }
+
     /** The points pill in the chat bar: the channel's points icon and your balance. */
     data class PointsPill(val iconUrl: String?, val balance: Int?, val free: Boolean)
 
@@ -756,6 +766,9 @@ class ChatViewModel : ViewModel {
 
     fun onMessage(message: ChatMessage) {
         rewardChatInfo?.enrich(message.reward)
+        if (message.color != null && message.userLogin != null && message.userLogin.equals(debugTracker.channelLogin, true)) {
+            broadcasterColor = message.color
+        }
         if (messageStore.append(message)) {
             scheduleMessageDrain()
         }

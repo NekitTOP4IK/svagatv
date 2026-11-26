@@ -82,21 +82,22 @@
             app:layout_constraintBottom_toTopOf="@id/emoteMenu"
             tools:visibility="visible">
 
-            <!-- Twitch-style points pill: the channel's own points icon and your balance. -->
+            <!-- Points block like Twitch's app: a rounded rectangle with the channel's points icon and balance. -->
             <LinearLayout
                 android:id="@+id/channelRewards"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_height="48dp"
                 android:layout_gravity="center_vertical"
-                android:layout_marginStart="4dp"
-                android:background="?android:selectableItemBackground"
+                android:layout_marginVertical="6dp"
+                android:layout_marginStart="6dp"
+                android:background="@drawable/bg_chat_points"
                 android:contentDescription="@string/channel_rewards_title"
                 android:focusable="true"
                 android:gravity="center_vertical"
                 android:minWidth="48dp"
                 android:minHeight="48dp"
                 android:orientation="horizontal"
-                android:paddingHorizontal="6dp">
+                android:paddingHorizontal="10dp">
 
                 <ImageView
                     android:id="@+id/pointsIcon"
@@ -123,7 +124,7 @@
             <LinearLayout
                 android:id="@+id/inputBox"
                 android:layout_width="0dp"
-                android:layout_height="44dp"
+                android:layout_height="48dp"
                 android:layout_gravity="center_vertical"
                 android:layout_marginVertical="6dp"
                 android:layout_marginStart="4dp"

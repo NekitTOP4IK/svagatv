@@ -871,6 +871,9 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
         }
     }
 
+    /** The streamer's chat colour and broadcaster badge, for the player's channel title. */
+    fun broadcasterLook(): Pair<String?, String?>? = if (isAdded) viewModel.broadcasterColor to viewModel.broadcasterBadgeUrl() else null
+
     /** The rewards sheet reports a fresh balance for the chat bar's points pill. */
     fun updatePointsBalance(balance: Int, free: Boolean, iconUrl: String?) {
         if (isAdded) viewModel.updatePointsBalance(balance, free, iconUrl)
