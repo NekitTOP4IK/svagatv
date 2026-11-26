@@ -82,46 +82,91 @@
             app:layout_constraintBottom_toTopOf="@id/emoteMenu"
             tools:visibility="visible">
 
-            <ImageButton
+            <!-- Twitch-style points pill: the channel's own points icon and your balance. -->
+            <LinearLayout
                 android:id="@+id/channelRewards"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
                 android:layout_gravity="center_vertical"
+                android:layout_marginStart="4dp"
                 android:background="?android:selectableItemBackground"
                 android:contentDescription="@string/channel_rewards_title"
-                android:src="@drawable/ic_channel_point_rewards"
-                app:tint="?attr/colorControlNormal" />
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:minWidth="48dp"
+                android:minHeight="48dp"
+                android:orientation="horizontal"
+                android:paddingHorizontal="6dp">
 
-            <MultiAutoCompleteTextView
-                android:id="@+id/editText"
+                <ImageView
+                    android:id="@+id/pointsIcon"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_channel_point_rewards"
+                    app:tint="?attr/colorControlNormal" />
+
+                <TextView
+                    android:id="@+id/pointsBalance"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:importantForAccessibility="no"
+                    android:maxLines="1"
+                    android:textAppearance="?attr/textAppearanceLabelLarge"
+                    android:visibility="gone"
+                    tools:text="465,5 тыс."
+                    tools:visibility="visible" />
+            </LinearLayout>
+
+            <!-- Rounded message box with the emote button inside, like Twitch's composer. -->
+            <LinearLayout
+                android:id="@+id/inputBox"
                 android:layout_width="0dp"
-                android:layout_height="match_parent"
+                android:layout_height="44dp"
+                android:layout_gravity="center_vertical"
+                android:layout_marginVertical="6dp"
+                android:layout_marginStart="4dp"
+                android:layout_marginEnd="4dp"
                 android:layout_weight="1"
-                android:completionThreshold="1"
-                android:imeOptions="actionSend|flagNoFullscreen"
-                android:importantForAutofill="no"
-                android:inputType="textCapSentences|textAutoCorrect"
-                tools:ignore="LabelFor"
-                tools:visibility="visible" />
+                android:background="@drawable/bg_chat_input"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-            <ImageButton
-                android:id="@+id/clear"
-                android:layout_width="50dp"
-                android:layout_height="match_parent"
-                android:background="?android:selectableItemBackground"
-                android:src="@drawable/baseline_backspace_black_24"
-                android:visibility="gone"
-                app:tint="?attr/colorControlNormal"
-                tools:visibility="visible" />
+                <MultiAutoCompleteTextView
+                    android:id="@+id/editText"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:background="@null"
+                    android:completionThreshold="1"
+                    android:hint="@string/chat_input_hint"
+                    android:imeOptions="actionSend|flagNoFullscreen"
+                    android:importantForAutofill="no"
+                    android:inputType="textCapSentences|textAutoCorrect"
+                    android:paddingHorizontal="12dp"
+                    tools:ignore="LabelFor"
+                    tools:visibility="visible" />
 
-            <ImageButton
-                android:id="@+id/emotes"
-                android:layout_width="50dp"
-                android:layout_height="match_parent"
-                android:background="?android:selectableItemBackground"
-                android:src="@drawable/ic_tag_faces_black_24dp"
-                app:tint="?attr/colorControlNormal"
-                tools:visibility="visible" />
+                <ImageButton
+                    android:id="@+id/clear"
+                    android:layout_width="40dp"
+                    android:layout_height="match_parent"
+                    android:background="?android:selectableItemBackgroundBorderless"
+                    android:src="@drawable/baseline_backspace_black_24"
+                    android:visibility="gone"
+                    app:tint="?attr/colorControlNormal"
+                    tools:visibility="visible" />
+
+                <ImageButton
+                    android:id="@+id/emotes"
+                    android:layout_width="44dp"
+                    android:layout_height="match_parent"
+                    android:background="?android:selectableItemBackgroundBorderless"
+                    android:src="@drawable/ic_tag_faces_black_24dp"
+                    app:tint="?attr/colorControlNormal"
+                    tools:visibility="visible" />
+            </LinearLayout>
 
             <ImageButton
                 android:id="@+id/send"

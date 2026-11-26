@@ -143,6 +143,16 @@ class ChatViewModel : ViewModel {
     var autoReconnect = true
     internal val debugTracker = ChatDebugTracker()
 
+    /** The points pill in the chat bar: the channel's points icon and your balance. */
+    data class PointsPill(val iconUrl: String?, val balance: Int?, val free: Boolean)
+
+    val pointsPill = MutableStateFlow<PointsPill?>(null)
+
+    /** Called by the rewards sheet with a fresh balance. */
+    fun updatePointsBalance(balance: Int, free: Boolean, iconUrl: String?) {
+        pointsPill.value = PointsPill(iconUrl ?: pointsPill.value?.iconUrl, if (free) null else balance, free)
+    }
+
     /** Your badges/colour on this channel from the last USERSTATE (needs the chat write socket). */
     @Volatile
     private var selfState: ChatUtils.SelfState? = null
@@ -970,18 +980,22 @@ class ChatViewModel : ViewModel {
     /** Loads reward titles/costs/colours and the points icon (works signed out too). */
     private fun loadRewardChatInfo(channelLogin: String) {
         rewardChatInfo = null
+        pointsPill.value = null
         viewModelScope.launch {
-            val info = try {
+            val response = try {
                 val prefs = applicationContext.prefs()
                 val headers = ChannelPointRewardsSessionProvider.webHeaders(prefs, applicationContext.tokenPrefs())
                     .takeIf { !it[C.HEADER_TOKEN].isNullOrBlank() }
                     ?: TwitchApiHelper.getGQLHeaders(applicationContext)
-                graphQLRepository.loadChannelPointRewards(prefs.getString(C.NETWORK_LIBRARY, "OkHttp"), headers, channelLogin).chatInfo()
+                graphQLRepository.loadChannelPointRewards(prefs.getString(C.NETWORK_LIBRARY, "OkHttp"), headers, channelLogin)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
                 null
             } ?: return@launch
+            val points = response.data?.community?.channel?.self?.communityPoints
+            val info = response.chatInfo() ?: return@launch
+            pointsPill.value = PointsPill(info.pointsIconUrl, points?.balance, points?.canRedeemRewardsForFree == true)
             rewardChatInfo = info
             var changed = false
             synchronized(chatMessages) {
@@ -1313,6 +1327,14 @@ class ChatViewModel : ViewModel {
         }
 
         override suspend fun onPointsEarned(message: JSONObject) {
+            // Keep the chat bar's balance live between full loads.
+            message.optJSONObject("data")?.let { data ->
+                val balance = data.optJSONObject("balance")
+                if (balance != null && balance.optString("channel_id") == channelId && balance.has("balance")) {
+                    val current = pointsPill.value
+                    if (current?.free != true) pointsPill.value = PointsPill(current?.iconUrl, balance.optInt("balance"), false)
+                }
+            }
             if (notifyPoints) {
                 val result = PubSubUtils.parsePointsEarned(message)
                 val points = result.first

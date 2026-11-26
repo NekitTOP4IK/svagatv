@@ -41,6 +41,7 @@ import coil3.request.target
 import coil3.request.transformations
 import coil3.transform.CircleCropTransformation
 import com.github.andreyasadchy.xtra.R
+import com.github.andreyasadchy.xtra.ui.svaga.SvagaHubUi
 import com.github.andreyasadchy.xtra.devtools.DebugSection
 import com.github.andreyasadchy.xtra.databinding.FragmentChatBinding
 import com.github.andreyasadchy.xtra.model.chat.ChatMessage
@@ -287,8 +288,14 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
                     if (!enableMessaging && rewardAccess) {
                         editText.isVisible = false
                         emotes.isVisible = false
+                        inputBox.isVisible = false
                         messageView.isVisible = !isFloatingMode &&
                                 ((view.parent?.parent?.parent?.parent as? View)?.id != R.id.slidingLayout || requireContext().prefs().getBoolean(C.KEY_CHAT_BAR_VISIBLE, true))
+                    }
+                    viewLifecycleOwner.lifecycleScope.launch {
+                        repeatOnLifecycle(Lifecycle.State.STARTED) {
+                            viewModel.pointsPill.collectLatest { pill -> renderPointsPill(pill) }
+                        }
                     }
                     channelRewards.setOnClickListener {
                         if (!channelId.isNullOrBlank() && !channelLogin.isNullOrBlank() &&
@@ -833,6 +840,40 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
 
     fun disconnect() {
         viewModel.disconnect()
+    }
+
+    private fun renderPointsPill(pill: ChatViewModel.PointsPill?) {
+        val binding = _binding ?: return
+        val icon = pill?.iconUrl
+        if (icon != null && binding.pointsIcon.tag != icon) {
+            binding.pointsIcon.tag = icon
+            binding.pointsIcon.imageTintList = null
+            SvagaHubUi.loadImage(binding.pointsIcon, icon)
+        }
+        val text = when {
+            pill == null -> null
+            pill.free -> "∞"
+            pill.balance != null -> compactPoints(pill.balance)
+            else -> null
+        }
+        binding.pointsBalance.isVisible = text != null
+        binding.pointsBalance.text = text
+        binding.channelRewards.contentDescription = listOfNotNull(getString(R.string.channel_rewards_title), text).joinToString(", ")
+    }
+
+    /** 465 500 -> "465,5 тыс." like Twitch; exact below a thousand. */
+    private fun compactPoints(value: Int): String {
+        val number = java.text.NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }
+        return when {
+            value >= 1_000_000 -> getString(R.string.points_millions, number.format(value / 1_000_000.0))
+            value >= 10_000 -> getString(R.string.points_thousands, number.format(value / 1_000.0))
+            else -> java.text.NumberFormat.getIntegerInstance().format(value)
+        }
+    }
+
+    /** The rewards sheet reports a fresh balance for the chat bar's points pill. */
+    fun updatePointsBalance(balance: Int, free: Boolean, iconUrl: String?) {
+        if (isAdded) viewModel.updatePointsBalance(balance, free, iconUrl)
     }
 
     /** You in this channel's chat (name, colour, badges); null when signed out. */

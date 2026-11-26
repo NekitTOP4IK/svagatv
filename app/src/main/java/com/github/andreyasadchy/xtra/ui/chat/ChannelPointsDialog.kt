@@ -136,6 +136,7 @@ class ChannelPointsDialog : BottomSheetDialogFragment() {
         backWhileConfirming.isEnabled = reward != null
         isCancelable = !state.sending
 
+        catalog?.let { (parentFragment as? ChatFragment)?.updatePointsBalance(it.balance, it.freeRedemptions, it.pointsIconUrl) }
         binding.balance.isVisible = catalog != null
         binding.balance.text = catalog?.let {
             if (it.freeRedemptions) getString(R.string.channel_rewards_balance_free) else getString(R.string.channel_rewards_balance_short, number.format(it.balance))

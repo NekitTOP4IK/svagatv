@@ -29,10 +29,10 @@ class ChannelPointRewardsLayoutTest {
     @Test fun `reward entry has accessible label and 48dp keyboard target`() {
         val context = context()
         val root = LayoutInflater.from(context).inflate(R.layout.fragment_chat, null)
-        val button = root.findViewById<ImageButton>(R.id.channelRewards)
+        val button = root.findViewById<View>(R.id.channelRewards)
         val dp = context.resources.displayMetrics.density
-        assertTrue(button.layoutParams.width >= 48 * dp)
-        assertTrue(button.layoutParams.height >= 48 * dp)
+        assertTrue(button.minimumWidth >= 48 * dp)
+        assertTrue(button.minimumHeight >= 48 * dp)
         assertEquals(context.getString(R.string.channel_rewards_title), button.contentDescription)
         assertTrue(button.isFocusable)
     }

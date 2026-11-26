@@ -961,6 +961,9 @@
     <string name="channel_rewards_paused" tools:ignore="MissingTranslation">Paused</string>
     <string name="channel_rewards_out_of_stock" tools:ignore="MissingTranslation">Sold out</string>
     <string name="channel_rewards_cooldown" tools:ignore="MissingTranslation">Cooling down</string>
+    <string name="chat_input_hint" tools:ignore="MissingTranslation">Send a message</string>
+    <string name="points_thousands" tools:ignore="MissingTranslation">%1$sK</string>
+    <string name="points_millions" tools:ignore="MissingTranslation">%1$sM</string>
     <string name="channel_rewards_you" tools:ignore="MissingTranslation">You on this channel</string>
     <string name="channel_rewards_you_pending" tools:ignore="MissingTranslation">Your Twitch badges and colour appear once chat connects with your account.</string>
     <string name="channel_rewards_highlight" tools:ignore="MissingTranslation">Highlight my message</string>
