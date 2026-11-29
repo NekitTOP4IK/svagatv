@@ -1,6 +1,7 @@
 package com.github.andreyasadchy.xtra.ui
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -18,23 +19,30 @@ class LauncherIconResourcesTest {
     }
 
     @Test
-    fun `adaptive launcher icons use p4 background and monochrome asset`() {
+    fun `adaptive launcher icons put the Svaga+ artwork on its dark background`() {
         val iconXml = projectFile("app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml").readText()
         val roundIconXml = projectFile("app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml").readText()
 
-        assertTrue(iconXml.contains("@drawable/ic_launcher_background_p4"))
-        assertTrue(iconXml.contains("@drawable/ic_launcher_foreground"))
-        assertTrue(iconXml.contains("@drawable/ic_launcher_monochrome"))
+        assertTrue(iconXml.contains("@color/ic_launcher_background"))
+        assertTrue(iconXml.contains("@mipmap/ic_launcher_foreground"))
+        // No themed silhouette: a monochrome layer would show the old ThystTV gem.
+        assertFalse(iconXml.contains("<monochrome"))
 
         assertEquals(iconXml.trim(), roundIconXml.trim())
     }
 
     @Test
-    fun `round launcher pngs exist for legacy launchers`() {
+    fun `release and dev builds ship every launcher png`() {
         val densities = listOf("mdpi", "hdpi", "xhdpi", "xxhdpi", "xxxhdpi")
+        val icons = listOf("ic_launcher", "ic_launcher_round", "ic_launcher_foreground")
 
-        densities.forEach { density ->
-            assertTrue(projectFile("app/src/main/res/mipmap-$density/ic_launcher_round.png").exists())
+        for (sourceSet in listOf("main", "debug")) {
+            for (density in densities) {
+                for (icon in icons) {
+                    val file = projectFile("app/src/$sourceSet/res/mipmap-$density/$icon.png")
+                    assertTrue("missing $file", file.exists())
+                }
+            }
         }
     }
 

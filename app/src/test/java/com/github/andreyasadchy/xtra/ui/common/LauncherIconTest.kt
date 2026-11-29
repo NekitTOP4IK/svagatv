@@ -5,12 +5,14 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.widget.ImageView
 import android.widget.LinearLayout
 import com.github.andreyasadchy.xtra.R
 import com.github.andreyasadchy.xtra.ui.UiTestRender
-import org.junit.Assert.*
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -22,76 +24,56 @@ import org.robolectric.annotation.GraphicsMode
 @RunWith(RobolectricTestRunner::class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(application = Application::class, sdk = [28], qualifiers = "mdpi")
+@Config(application = Application::class, sdk = [28], qualifiers = "xxxhdpi")
 class LauncherIconTest {
     private val context get() = RuntimeEnvironment.getApplication()
 
-    private fun render(drawable: Drawable): Bitmap = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888).also {
-        drawable.setBounds(0, 0, 256, 256)
+    private fun render(drawable: Drawable): Bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888).also {
+        drawable.setBounds(0, 0, SIZE, SIZE)
         drawable.draw(Canvas(it))
     }
 
-    @Test fun `adaptive and round launcher use the supplied gem layers`() {
-        val foreground = render(context.getDrawable(R.drawable.ic_launcher_foreground)!!)
-        val background = render(context.getDrawable(R.drawable.ic_launcher_background_p4)!!)
-        assertEquals(Color.rgb(0, 229, 239), foreground.getPixel(128, 128))
-        assertEquals(0, Color.alpha(foreground.getPixel(0, 0)))
-        assertEquals(255, Color.alpha(background.getPixel(0, 0)))
+    @Test fun `adaptive and round launcher share the artwork on its dark background`() {
         for (id in listOf(R.mipmap.ic_launcher, R.mipmap.ic_launcher_round)) {
             val adaptive = context.getDrawable(id) as AdaptiveIconDrawable
-            val actualForeground = render(adaptive.foreground)
-            val actualBackground = render(adaptive.background)
-            assertTrue(foreground.sameAs(actualForeground))
-            assertTrue(background.sameAs(actualBackground))
-            actualForeground.recycle()
-            actualBackground.recycle()
+            assertEquals(Color.rgb(16, 16, 17), (adaptive.background as ColorDrawable).color)
+            val foreground = render(adaptive.foreground)
+            assertEquals(255, Color.alpha(foreground.getPixel(SIZE / 2, SIZE / 2)))
+            assertEquals(0, Color.alpha(foreground.getPixel(0, 0)))
+            foreground.recycle()
+        }
+    }
+
+    @Test fun `the artwork stays inside the visible 72dp of the adaptive canvas`() {
+        val foreground = render((context.getDrawable(R.mipmap.ic_launcher) as AdaptiveIconDrawable).foreground)
+        val visible = SIZE * 72f / 108
+        val start = (SIZE - visible) / 2
+        for (y in 0 until SIZE) for (x in 0 until SIZE) {
+            if (Color.alpha(foreground.getPixel(x, y)) > 16) {
+                assertTrue("outside the visible area at $x,$y", x + 1 >= start && x <= start + visible && y + 1 >= start && y <= start + visible)
+            }
         }
         foreground.recycle()
-        background.recycle()
     }
 
-    @Test fun `color and themed silhouettes stay in the adaptive safe circle`() {
-        val color = render(context.getDrawable(R.drawable.ic_launcher_foreground)!!)
-        val mono = render(context.getDrawable(R.drawable.ic_launcher_monochrome)!!)
-        assertEquals(0, Color.alpha(mono.getPixel(128, 128))) // Transparent play counter.
-        assertEquals(255, Color.alpha(mono.getPixel(90, 110)))
-        for (bitmap in listOf(color, mono)) {
-            for (y in 0 until 256) for (x in 0 until 256) {
-                if (Color.alpha(bitmap.getPixel(x, y)) > 16) {
-                    val dx = x + 0.5f - 128
-                    val dy = y + 0.5f - 128
-                    // 66dp diameter on the supplied 108dp canvas, plus one antialias pixel.
-                    val radius = 256f * 33 / 108 + 1
-                    assertTrue("out of safe circle at $x,$y", dx * dx + dy * dy <= radius * radius)
-                }
-            }
-            bitmap.recycle()
-        }
-    }
-
-    @Test fun `render packaged adaptive and light dark themed icon previews`() {
+    @Test fun `render packaged launcher icons`() {
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             setBackgroundColor(Color.rgb(38, 38, 43))
         }
-        val normal = context.getDrawable(R.mipmap.ic_launcher)!!
-        val light = AdaptiveIconDrawable(
-            android.graphics.drawable.ColorDrawable(Color.rgb(230, 227, 245)),
-            context.getDrawable(R.drawable.ic_launcher_monochrome)!!.mutate().apply { setTint(Color.rgb(61, 39, 92)) },
-        )
-        val dark = AdaptiveIconDrawable(
-            android.graphics.drawable.ColorDrawable(Color.rgb(40, 31, 57)),
-            context.getDrawable(R.drawable.ic_launcher_monochrome)!!.mutate().apply { setTint(Color.rgb(213, 190, 248)) },
-        )
-        for (drawable in listOf(normal, light, dark)) {
+        for (id in listOf(R.mipmap.ic_launcher, R.mipmap.ic_launcher_round)) {
             row.addView(ImageView(context).apply {
                 setPadding(24, 24, 24, 24)
-                setImageDrawable(drawable)
+                setImageDrawable(context.getDrawable(id))
             }, LinearLayout.LayoutParams(256, 256))
         }
-        row.measure(android.view.View.MeasureSpec.makeMeasureSpec(768, android.view.View.MeasureSpec.EXACTLY),
+        row.measure(android.view.View.MeasureSpec.makeMeasureSpec(512, android.view.View.MeasureSpec.EXACTLY),
             android.view.View.MeasureSpec.makeMeasureSpec(256, android.view.View.MeasureSpec.EXACTLY))
-        row.layout(0, 0, 768, 256)
-        UiTestRender.save(row, "launcher-gem-native")
+        row.layout(0, 0, 512, 256)
+        UiTestRender.save(row, "launcher-svagaplus")
+    }
+
+    private companion object {
+        const val SIZE = 432
     }
 }
