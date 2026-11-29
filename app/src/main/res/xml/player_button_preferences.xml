@@ -237,7 +237,7 @@
         app:singleLineTitle="false" />
 
     <SwitchPreferenceCompat
-        android:defaultValue="false"
+        android:defaultValue="true"
         android:key="player_pause"
         android:title="@string/player_pause"
         app:iconSpaceReserved="false"

@@ -558,10 +558,10 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         if (key == channelTitleKey) return
         channelTitleKey = key
         val color = twitchColor?.let { runCatching { it.toColorInt() }.getOrNull() }
-        view.text = SvagaNamePreview.render(
+        SvagaNamePreview.bind(view, SvagaNamePreview.render(
             displayName, profile?.nameCss, profile?.fontPresetId?.toIntOrNull(), svagaFontManager,
             fallbackColor = profile?.nameColor ?: color ?: android.graphics.Color.WHITE, bold = false,
-        )
+        ))
     }
 
     private var liveRewindDiscovery: Job? = null
@@ -910,6 +910,50 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && activity?.isInPictureInPictureMode == true) return
         viewModel.liveRewindDropped = false
         Toast.makeText(requireContext(), R.string.live_rewind_canceled_minimized, Toast.LENGTH_LONG).show()
+    }
+
+    /** Long-press shows what each player button does; screen readers read the same label. */
+    private fun labelPlayerControls() {
+        with(binding.playerControls) {
+            listOf(
+                playPause to R.string.play_pause,
+                volume to R.string.volume,
+                audioCompressor to R.string.player_loudness,
+                fullscreen to R.string.fullscreen,
+                minimize to R.string.minimize,
+            ).forEach { (view, label) ->
+                if (view.contentDescription.isNullOrBlank()) view.contentDescription = getString(label)
+            }
+            listOf(playPause, volume, audioCompressor, fullscreen, minimize, liveRewind, seekLive, restart, menu)
+                .forEach { androidx.appcompat.widget.TooltipCompat.setTooltipText(it, it.contentDescription) }
+        }
+    }
+
+    /** The loudness compressor was switched: say so, its icon alone is not obvious. */
+    protected fun showAudioCompressorState(enabled: Boolean) {
+        binding.playerControls.audioCompressor.setImageResource(
+            if (enabled) R.drawable.baseline_audio_compressor_on_24dp else R.drawable.baseline_audio_compressor_off_24dp
+        )
+        if (!isMaximized || _binding == null) return
+        val feedback = binding.playerLayout.findViewById<View>(R.id.gestureFeedback) ?: return
+        val text = getString(if (enabled) R.string.player_loudness_on else R.string.player_loudness_off)
+        PlayerSurfacePolicy.presentFeedback(
+            context = requireContext(),
+            feedbackRoot = feedback,
+            kind = PlayerGestureFeedbackKind.PLAYBACK_SPEED,
+            surfaceWidthPx = binding.playerLayout.width,
+            surfaceHeightPx = binding.playerLayout.height,
+            insets = gestureInsets,
+            presentation = PlayerGestureFeedbackState.presentation(
+                kind = PlayerGestureFeedbackKind.PLAYBACK_SPEED,
+                surfaceClass = PlayerSurfacePolicy.classify(binding.playerLayout.width, resources.displayMetrics.density),
+                text = text,
+            ),
+            iconRes = if (enabled) R.drawable.baseline_audio_compressor_on_24dp else R.drawable.baseline_audio_compressor_off_24dp,
+            a11yText = text,
+            hideRunnable = hideGestureRunnable,
+            holdMs = LIVE_REWIND_CAUGHT_UP_HOLD_MS,
+        )
     }
 
     internal fun returnToLiveFromRecording() {
@@ -1930,6 +1974,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                     } else {
                         audioCompressor.setImageResource(R.drawable.baseline_audio_compressor_off_24dp)
                     }
+                    audioCompressor.contentDescription = getString(R.string.player_loudness)
                     audioCompressor.setOnClickListener {
                         toggleAudioCompressor()
                     }
@@ -1938,6 +1983,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                     menu.visibility = View.VISIBLE
                     menu.setOnClickListener { showMorePopup() }
                 }
+                labelPlayerControls()
                 if (videoType == STREAM) {
                     viewLifecycleOwner.lifecycleScope.launch {
                         repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -2066,9 +2112,9 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 }
                 if (videoType == VIDEO) {
                     if (liveRewindOrigin() != null) {
-                        seekLive.visibility = View.VISIBLE
-                        seekLive.contentDescription = getString(R.string.live_rewind_go_live)
-                        seekLive.setOnClickListener { returnToLiveFromRecording() }
+                        // A plain red "Go live" button, not a small fast-forward icon.
+                        goLive.visibility = View.VISIBLE
+                        goLive.setOnClickListener { returnToLiveFromRecording() }
                     }
                     viewLifecycleOwner.lifecycleScope.launch {
                         repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -4883,14 +4929,9 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                     }
                     MotionEvent.ACTION_MOVE -> {
                         // Direct property assignment is more efficient than animate() with duration 0
-                        val parent = floatingChatRoot.parent as? View
-                        val parentWidth = parent?.width ?: 0
-                        val parentHeight = parent?.height ?: 0
-                        val viewWidth = floatingChatRoot.width
-                        val viewHeight = floatingChatRoot.height
-
-                        val newX = (event.rawX + dX).coerceIn(0f, (parentWidth - viewWidth).coerceAtLeast(0).toFloat())
-                        val newY = (event.rawY + dY).coerceIn(0f, (parentHeight - viewHeight).coerceAtLeast(0).toFloat())
+                        val area = floatingChatSafeArea()
+                        val newX = PlayerChatModeHelper.clampToSafeArea(event.rawX + dX, floatingChatRoot.width, area.left, area.right)
+                        val newY = PlayerChatModeHelper.clampToSafeArea(event.rawY + dY, floatingChatRoot.height, area.top, area.bottom)
 
                         floatingChatRoot.x = newX
                         floatingChatRoot.y = newY
@@ -5091,6 +5132,23 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         }
     }
 
+    /**
+     * Where the floating chat may sit, in its parent's coordinates: the parent minus the
+     * visible system bars and the display cutout, so the chat (and its prediction or poll
+     * banner on top) never slides under the status bar or the camera notch.
+     */
+    private fun floatingChatSafeArea(): android.graphics.Rect {
+        val parent = binding.floatingChatRoot.parent as? View ?: return android.graphics.Rect()
+        val insets = ViewCompat.getRootWindowInsets(parent)
+            ?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+        return android.graphics.Rect(
+            insets?.left ?: 0,
+            insets?.top ?: 0,
+            parent.width - (insets?.right ?: 0),
+            parent.height - (insets?.bottom ?: 0),
+        )
+    }
+
     private fun restoreFloatingChatPosition() {
         val channelId = requireArguments().getString(KEY_CHANNEL_ID) ?: return
         val x = prefs.getFloat("floating_chat_x_$channelId", -1f)
@@ -5114,23 +5172,19 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         }
 
         binding.floatingChatRoot.doOnLayout {
-            val parent = binding.floatingChatRoot.parent as? View ?: return@doOnLayout
-            val parentWidth = parent.width
-            val parentHeight = parent.height
+            val area = floatingChatSafeArea()
             val chatWidth = binding.floatingChatRoot.width
             val chatHeight = binding.floatingChatRoot.height
 
             if (x != -1f && y != -1f) {
-                // Clamp position to keep chat within screen bounds
-                val clampedX = x.coerceIn(0f, (parentWidth - chatWidth).coerceAtLeast(0).toFloat())
-                val clampedY = y.coerceIn(0f, (parentHeight - chatHeight).coerceAtLeast(0).toFloat())
-                binding.floatingChatRoot.x = clampedX
-                binding.floatingChatRoot.y = clampedY
+                // Keep the chat inside the safe area: never under the status bar or cutout.
+                binding.floatingChatRoot.x = PlayerChatModeHelper.clampToSafeArea(x, chatWidth, area.left, area.right)
+                binding.floatingChatRoot.y = PlayerChatModeHelper.clampToSafeArea(y, chatHeight, area.top, area.bottom)
             } else {
-                // Default position: top-right corner with some margin
+                // Default position: top-right corner of the safe area with some margin
                 val marginPx = (16 * density).toInt()
-                binding.floatingChatRoot.x = (parentWidth - chatWidth - marginPx).coerceAtLeast(0).toFloat()
-                binding.floatingChatRoot.y = marginPx.toFloat()
+                binding.floatingChatRoot.x = PlayerChatModeHelper.clampToSafeArea((area.right - chatWidth - marginPx).toFloat(), chatWidth, area.left, area.right)
+                binding.floatingChatRoot.y = PlayerChatModeHelper.clampToSafeArea((area.top + marginPx).toFloat(), chatHeight, area.top, area.bottom)
             }
         }
     }

@@ -154,7 +154,7 @@ class MediaPlayerFragment : PlayerFragment() {
                             binding.playerControls.playPause.visibility = View.VISIBLE
                         } else {
                             binding.playerControls.playPause.setImageResource(R.drawable.baseline_pause_black_48)
-                            if (videoType == STREAM && !requireContext().prefs().getBoolean(C.PLAYER_PAUSE, false)) {
+                            if (videoType == STREAM && !requireContext().prefs().getBoolean(C.PLAYER_PAUSE, true)) {
                                 binding.playerControls.playPause.visibility = View.GONE
                             }
                         }
@@ -186,7 +186,7 @@ class MediaPlayerFragment : PlayerFragment() {
                 binding.playerControls.playPause.visibility = View.VISIBLE
             } else {
                 binding.playerControls.playPause.setImageResource(R.drawable.baseline_pause_black_48)
-                if (videoType == STREAM && !requireContext().prefs().getBoolean(C.PLAYER_PAUSE, false)) {
+                if (videoType == STREAM && !requireContext().prefs().getBoolean(C.PLAYER_PAUSE, true)) {
                     binding.playerControls.playPause.visibility = View.GONE
                 }
             }
@@ -641,11 +641,7 @@ class MediaPlayerFragment : PlayerFragment() {
 
     override fun toggleAudioCompressor() {
         val enabled = playbackService?.toggleDynamicsProcessing()
-        if (enabled == true) {
-            binding.playerControls.audioCompressor.setImageResource(R.drawable.baseline_audio_compressor_on_24dp)
-        } else {
-            binding.playerControls.audioCompressor.setImageResource(R.drawable.baseline_audio_compressor_off_24dp)
-        }
+        showAudioCompressorState(enabled == true)
     }
 
     override fun changeQuality(selectedQuality: VideoQuality?) {

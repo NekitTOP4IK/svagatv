@@ -74,6 +74,8 @@ internal class StreamerPanelBinder(
         binding.panelFollowIcon.setImageResource(
             if (following == true) R.drawable.baseline_favorite_black_24 else R.drawable.baseline_favorite_border_black_24,
         )
+        // "Follow" before, "Following" once followed (the old label read like the Following tab).
+        binding.panelFollowText.setText(if (following == true) R.string.streamer_panel_following else R.string.follow)
         binding.panelFollowIcon.imageTintList = android.content.res.ColorStateList.valueOf(
             if (following == true) 0xFFBF94FF.toInt()
             else MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurface),

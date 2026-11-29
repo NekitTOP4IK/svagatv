@@ -160,7 +160,7 @@ class Media3Fragment : PlayerFragment() {
                         binding.playerControls.playPause.visibility = View.VISIBLE
                     } else {
                         binding.playerControls.playPause.setImageResource(R.drawable.baseline_pause_black_48)
-                        if (videoType == STREAM && !requireContext().prefs().getBoolean(C.PLAYER_PAUSE, false)) {
+                        if (videoType == STREAM && !requireContext().prefs().getBoolean(C.PLAYER_PAUSE, true)) {
                             binding.playerControls.playPause.visibility = View.GONE
                         }
                     }
@@ -180,7 +180,7 @@ class Media3Fragment : PlayerFragment() {
                         binding.playerControls.playPause.visibility = View.VISIBLE
                     } else {
                         binding.playerControls.playPause.setImageResource(R.drawable.baseline_pause_black_48)
-                        if (videoType == STREAM && !requireContext().prefs().getBoolean(C.PLAYER_PAUSE, false)) {
+                        if (videoType == STREAM && !requireContext().prefs().getBoolean(C.PLAYER_PAUSE, true)) {
                             binding.playerControls.playPause.visibility = View.GONE
                         }
                     }
@@ -201,7 +201,7 @@ class Media3Fragment : PlayerFragment() {
                         binding.playerControls.playPause.visibility = View.VISIBLE
                     } else {
                         binding.playerControls.playPause.setImageResource(R.drawable.baseline_pause_black_48)
-                        if (videoType == STREAM && !requireContext().prefs().getBoolean(C.PLAYER_PAUSE, false)) {
+                        if (videoType == STREAM && !requireContext().prefs().getBoolean(C.PLAYER_PAUSE, true)) {
                             binding.playerControls.playPause.visibility = View.GONE
                         }
                     }
@@ -500,7 +500,7 @@ class Media3Fragment : PlayerFragment() {
                     binding.playerControls.playPause.visibility = View.VISIBLE
                 } else {
                     binding.playerControls.playPause.setImageResource(R.drawable.baseline_pause_black_48)
-                    if (videoType == STREAM && !requireContext().prefs().getBoolean(C.PLAYER_PAUSE, false)) {
+                    if (videoType == STREAM && !requireContext().prefs().getBoolean(C.PLAYER_PAUSE, true)) {
                         binding.playerControls.playPause.visibility = View.GONE
                     }
                 }
@@ -930,11 +930,7 @@ class Media3Fragment : PlayerFragment() {
             result.addListener({
                 if (result.get().resultCode == SessionResult.RESULT_SUCCESS) {
                     val state = result.get().extras.getBoolean(PlaybackService.RESULT)
-                    if (state) {
-                        binding.playerControls.audioCompressor.setImageResource(R.drawable.baseline_audio_compressor_on_24dp)
-                    } else {
-                        binding.playerControls.audioCompressor.setImageResource(R.drawable.baseline_audio_compressor_off_24dp)
-                    }
+                    showAudioCompressorState(state)
                 }
             }, MoreExecutors.directExecutor())
         }

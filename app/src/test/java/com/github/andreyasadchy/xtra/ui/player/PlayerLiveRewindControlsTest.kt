@@ -34,7 +34,7 @@ class PlayerLiveRewindControlsTest {
             root.alpha = 1f
             // This detached inflater has no AppCompat activity factory to apply app:tint.
             listOf(playPause, restart, seekLive, liveRewind, volume, audioCompressor,
-                audioOnly, toggleChatInput, fullscreen, uptimeIcon, viewersIcon).forEach {
+                audioOnly, toggleChatInput, fullscreen, viewersIcon).forEach {
                 it.imageTintList = ColorStateList.valueOf(Color.WHITE)
             }
             listOf(restart, seekLive, volume, audioCompressor, audioOnly, toggleChatInput, fullscreen,
