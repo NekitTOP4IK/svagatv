@@ -11,7 +11,8 @@ import com.github.andreyasadchy.xtra.model.chat.NamePaint
 import kotlin.math.ceil
 import kotlin.math.max
 
-class NamePaintImageSpan(
+/** Open for [SvagaImageNameSpan], so the chat adapters animate both through one span type. */
+open class NamePaintImageSpan(
     private val name: String,
     private val shadows: List<NamePaint.Shadow>?,
     var backgroundColor: Int?,

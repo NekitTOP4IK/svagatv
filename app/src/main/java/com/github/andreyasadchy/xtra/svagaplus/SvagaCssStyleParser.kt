@@ -16,6 +16,13 @@ object SvagaCssStyleParser {
     private val angleDegRegex = Regex("""(-?[0-9.]+)\s*deg""", RegexOption.IGNORE_CASE)
     private val percentRegex = Regex("""([0-9.]+)%""")
     private val pxNumberRegex = Regex("""(-?[0-9.]+)(?:px)?""", RegexOption.IGNORE_CASE)
+    private val urlRegex = Regex("""url\(\s*['"]?(https?://[^'")\s]+)['"]?\s*\)""", RegexOption.IGNORE_CASE)
+
+    /** [NamePaint.type] of a server preset whose fill is an image (`background: url(...) ... text`). */
+    const val TYPE_IMAGE = "URL"
+
+    /** CSS blur (px) from which a centred `drop-shadow` counts as a glow, not an outline. */
+    private const val GLOW_MIN_BLUR = 1.5f
 
     data class ParsedNameStyle(
         val solidColor: Int? = null,
@@ -37,6 +44,18 @@ object SvagaCssStyleParser {
             ?: nameGradient?.trim()?.takeIf { it.isNotEmpty() }
 
         if (bgValue != null) {
+            // Server presets painted with an (often animated) image, clipped to the text like
+            // 7TV paints. Their glow/outline shadows still apply; until the image loads the
+            // name shows in the glow colour.
+            urlRegex.find(bgValue)?.let { match ->
+                val paint = NamePaint(
+                    id = "svaga:$login",
+                    type = TYPE_IMAGE,
+                    imageUrl = match.groupValues[1],
+                    shadows = shadows.ifEmpty { null },
+                )
+                return ParsedNameStyle(solidColor = shadows.lastOrNull()?.color?.takeIf { Color.alpha(it) > 0 }, paint = paint)
+            }
             val gradientPaint = parseGradient(id = "svaga:$login", raw = bgValue, shadows = shadows)
             if (gradientPaint != null) {
                 val firstColor = gradientPaint.colors?.firstOrNull()
@@ -272,7 +291,11 @@ object SvagaCssStyleParser {
                 val dx = nums[0]
                 val dy = nums[1]
                 val blur = nums.getOrElse(2) { 0f }
-                shadows.add(toAndroidShadow(dx, dy, blur, color, density))
+                val shadow = toAndroidShadow(dx, dy, blur, color, density)
+                shadows.add(shadow)
+                // A soft centred glow drawn once read weaker on the phone than on the site;
+                // a second identical pass makes it stronger. Outlines and offset shadows stay single.
+                if (dx == 0f && dy == 0f && blur >= GLOW_MIN_BLUR) shadows.add(shadow)
             }
         }
         return shadows

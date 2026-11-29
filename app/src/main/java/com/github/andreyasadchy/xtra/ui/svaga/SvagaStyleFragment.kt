@@ -378,8 +378,8 @@ class SvagaStyleFragment : Fragment() {
     private fun renderPreview(login: String, draft: SvagaStyleDraft, state: SvagaHubState) = with(binding) {
         val presetCss = draft.presetId?.let { state.presetsById[it]?.cssValue }
         val css = draft.css(presetCss)
-        previewChat.text = SvagaNamePreview.chatLine(login, css, draft.fontPresetId, viewModel.fontManager, getString(R.string.svaga_style_preview_message), 0xFFEFEFF1.toInt())
-        previewOverlay.text = SvagaNamePreview.chatLine(login, css, draft.fontPresetId, viewModel.fontManager, getString(R.string.svaga_style_preview_message), Color.WHITE)
+        SvagaNamePreview.bind(previewChat, SvagaNamePreview.chatLine(login, css, draft.fontPresetId, viewModel.fontManager, getString(R.string.svaga_style_preview_message), 0xFFEFEFF1.toInt()))
+        SvagaNamePreview.bind(previewOverlay, SvagaNamePreview.chatLine(login, css, draft.fontPresetId, viewModel.fontManager, getString(R.string.svaga_style_preview_message), Color.WHITE))
         if (previewOverlayBg.background == null) {
             previewOverlayBg.background = GradientDrawable(
                 GradientDrawable.Orientation.TL_BR,
@@ -529,7 +529,7 @@ class SvagaStyleFragment : Fragment() {
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             })
             column.addView(TextView(requireContext()).apply {
-                text = SvagaNamePreview.render(login, preset.cssValue, draft.fontPresetId, viewModel.fontManager)
+                SvagaNamePreview.bind(this, SvagaNamePreview.render(login, preset.cssValue, draft.fontPresetId, viewModel.fontManager))
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
                 setPadding(0, dp(4), 0, 0)
             })

@@ -8,4 +8,10 @@
     <item name="playerPopupViewport" type="id" />
     <!-- Keyed tag on the player controls holding the XML placement of the bottom rows. -->
     <item name="playerControlsDefaults" type="id" />
+    <!-- Svaga+ name preview: the text whose images are loading, and their animation callbacks. -->
+    <item name="svagaNamePreviewText" type="id" />
+    <item name="svagaNamePreviewCallbacks" type="id" />
+    <!-- UptimeTicker: a timer's stream start and its attach listener. -->
+    <item name="uptimeStartedAt" type="id" />
+    <item name="uptimeAttachListener" type="id" />
 </resources>

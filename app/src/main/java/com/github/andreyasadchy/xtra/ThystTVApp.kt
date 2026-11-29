@@ -19,6 +19,7 @@ import coil3.network.NetworkResponseBody
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.util.DebugLogger
 import com.github.andreyasadchy.xtra.devtools.DevTools
+import com.github.andreyasadchy.xtra.util.AvifDecoder
 import com.github.andreyasadchy.xtra.util.C
 import android.os.StrictMode
 import com.github.andreyasadchy.xtra.util.HttpEngineUtils
@@ -110,6 +111,9 @@ class ThystTVApp : Application(), Configuration.Provider, SingletonImageLoader.F
                 logger(DebugLogger())
             }
             components {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    add(AvifDecoder.Factory())
+                }
                 val networkLibrary = prefs().getString(C.NETWORK_LIBRARY, "OkHttp")
                 when {
                     networkLibrary == "HttpEngine" && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && SdkExtensions.getExtensionVersion(Build.VERSION_CODES.S) >= 7 && httpEngine != null -> {
