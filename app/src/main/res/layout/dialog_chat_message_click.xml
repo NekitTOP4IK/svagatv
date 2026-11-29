@@ -27,10 +27,11 @@
             tools:src="@tools:sample/backgrounds/scenic"
             tools:visibility="visible" />
 
-        <androidx.constraintlayout.widget.ConstraintLayout
+        <LinearLayout
             android:id="@+id/userLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:orientation="vertical"
             android:paddingStart="?attr/dialogPadding"
             android:paddingLeft="?attr/dialogPadding"
             android:paddingEnd="?attr/dialogPadding"
@@ -42,140 +43,155 @@
             app:layout_constraintTop_toTopOf="parent"
             tools:visibility="visible">
 
-            <ImageView
-                android:id="@+id/userImage"
-                style="@style/UserPicture"
-                android:layout_marginStart="10dp"
-                android:layout_marginTop="12dp"
-                android:layout_marginBottom="12dp"
-                android:visibility="gone"
-                app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent"
-                app:layout_constraintVertical_bias="0.0"
-                tools:src="@tools:sample/backgrounds/scenic"
-                tools:visibility="visible" />
+            <androidx.constraintlayout.widget.ConstraintLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
 
+                <ImageView
+                    android:id="@+id/userImage"
+                    style="@style/UserPicture"
+                    android:layout_marginStart="10dp"
+                    android:layout_marginTop="12dp"
+                    android:layout_marginBottom="12dp"
+                    android:visibility="gone"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintStart_toStartOf="parent"
+                    app:layout_constraintTop_toTopOf="parent"
+                    app:layout_constraintVertical_bias="0.0"
+                    tools:src="@tools:sample/backgrounds/scenic"
+                    tools:visibility="visible" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_marginEnd="10dp"
+                    android:layout_marginTop="7dp"
+                    android:layout_marginBottom="7dp"
+                    android:orientation="vertical"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintEnd_toEndOf="parent"
+                    app:layout_constraintStart_toEndOf="@id/userImage"
+                    app:layout_constraintTop_toTopOf="parent">
+
+                    <TextView
+                        android:id="@+id/userName"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="?attr/textAppearanceTitleMedium"
+                        android:visibility="gone"
+                        tools:text="@sample/games.json/top/game/name"
+                        tools:visibility="visible" />
+
+                    <TextView
+                        android:id="@+id/userCreated"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?android:attr/textColorSecondary"
+                        android:visibility="gone"
+                        tools:text="Created at 123456"
+                        tools:visibility="visible" />
+
+                    <TextView
+                        android:id="@+id/userFollowed"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?android:attr/textColorSecondary"
+                        android:visibility="gone"
+                        tools:text="Followed at 123456"
+                        tools:visibility="visible" />
+
+                </LinearLayout>
+
+            </androidx.constraintlayout.widget.ConstraintLayout>
+
+            <!-- Svaga+ social rating across the whole card (the caption is long), styled like the browser extension's card. -->
             <LinearLayout
-                android:layout_width="0dp"
+                android:id="@+id/svagaRatingRow"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="10dp"
                 android:layout_marginEnd="10dp"
-                android:layout_marginTop="7dp"
-                android:layout_marginBottom="7dp"
-                android:orientation="vertical"
-                app:layout_constraintBottom_toBottomOf="parent"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toEndOf="@id/userImage"
-                app:layout_constraintTop_toTopOf="parent">
+                android:layout_marginBottom="12dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="12dp"
+                android:paddingTop="8dp"
+                android:paddingEnd="8dp"
+                android:paddingBottom="8dp"
+                android:visibility="gone"
+                tools:visibility="visible">
 
-                <TextView
-                    android:id="@+id/userName"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textAppearance="?attr/textAppearanceTitleMedium"
-                    android:visibility="gone"
-                    tools:text="@sample/games.json/top/game/name"
-                    tools:visibility="visible" />
-
-                <TextView
-                    android:id="@+id/userCreated"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textAppearance="?attr/textAppearanceBodyMedium"
-                    android:textColor="?android:attr/textColorSecondary"
-                    android:visibility="gone"
-                    tools:text="Created at 123456"
-                    tools:visibility="visible" />
-
-                <TextView
-                    android:id="@+id/userFollowed"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:textAppearance="?attr/textAppearanceBodyMedium"
-                    android:textColor="?android:attr/textColorSecondary"
-                    android:visibility="gone"
-                    tools:text="Followed at 123456"
-                    tools:visibility="visible" />
-
-                <!-- Svaga+ social rating, styled like the browser extension's card. -->
                 <LinearLayout
-                    android:id="@+id/svagaRatingRow"
-                    android:layout_width="match_parent"
+                    android:layout_width="0dp"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:layout_marginBottom="4dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingStart="12dp"
-                    android:paddingTop="8dp"
-                    android:paddingEnd="8dp"
-                    android:paddingBottom="8dp"
-                    android:visibility="gone"
-                    tools:visibility="visible">
+                    android:layout_weight="1"
+                    android:orientation="vertical">
 
-                    <LinearLayout
-                        android:layout_width="0dp"
+                    <TextView
+                        android:id="@+id/svagaRatingCaption"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
+                        android:letterSpacing="0.06"
+                        android:maxLines="1"
+                        android:ellipsize="end"
+                        android:textAllCaps="true"
+                        android:textColor="?android:attr/textColorSecondary"
+                        android:textSize="10sp"
+                        android:textStyle="bold"
+                        tools:text="olesha / Свагометр (соц. рейтинг)" />
 
-                        <TextView
-                            android:id="@+id/svagaRatingCaption"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:letterSpacing="0.06"
-                            android:maxLines="1"
-                            android:ellipsize="end"
-                            android:textAllCaps="true"
-                            android:textColor="?android:attr/textColorSecondary"
-                            android:textSize="10sp"
-                            android:textStyle="bold"
-                            tools:text="olesha / Свагометр (соц. рейтинг)" />
-
-                        <TextView
-                            android:id="@+id/svagaRatingText"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:includeFontPadding="false"
-                            android:textSize="24sp"
-                            android:textStyle="bold"
-                            tools:text="+12 (+7)" />
-                    </LinearLayout>
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/svagaVoteMinus"
-                        style="?attr/materialButtonOutlinedStyle"
-                        android:layout_width="40dp"
-                        android:layout_height="34dp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:minWidth="0dp"
-                        android:minHeight="0dp"
-                        android:padding="0dp"
-                        android:text="−"
-                        android:textSize="16sp"
-                        app:cornerRadius="4dp" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/svagaVotePlus"
-                        style="?attr/materialButtonOutlinedStyle"
-                        android:layout_width="40dp"
-                        android:layout_height="34dp"
-                        android:layout_marginStart="6dp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:minWidth="0dp"
-                        android:minHeight="0dp"
-                        android:padding="0dp"
-                        android:text="+"
-                        android:textSize="16sp"
-                        app:cornerRadius="4dp" />
+                    <TextView
+                        android:id="@+id/svagaRatingText"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:includeFontPadding="false"
+                        android:textSize="24sp"
+                        android:textStyle="bold"
+                        tools:text="+12 (+7)" />
                 </LinearLayout>
-            </LinearLayout>
 
-        </androidx.constraintlayout.widget.ConstraintLayout>
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/svagaVoteMinus"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="40dp"
+                    android:layout_height="34dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:padding="0dp"
+                    android:text="−"
+                    android:textColor="#FC8181"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    app:backgroundTint="#33FC8181"
+                    app:cornerRadius="4dp"
+                    app:strokeColor="#FC8181" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/svagaVotePlus"
+                    style="?attr/materialButtonOutlinedStyle"
+                    android:layout_width="40dp"
+                    android:layout_height="34dp"
+                    android:layout_marginStart="6dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minWidth="0dp"
+                    android:minHeight="0dp"
+                    android:padding="0dp"
+                    android:text="+"
+                    android:textColor="#68D391"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    app:backgroundTint="#3368D391"
+                    app:cornerRadius="4dp"
+                    app:strokeColor="#68D391" />
+            </LinearLayout>
+        </LinearLayout>
 
         <LinearLayout
             android:id="@+id/messageLayout"
