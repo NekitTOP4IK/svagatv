@@ -37,9 +37,9 @@ on our side. This is the natural next channel for ThystTV.
 | Fork rules: credit original, distinguishable name/icon | ✅ README/site credit Xtra; own name + icon |
 | Developer-signed release APK on tagged GitHub releases | ✅ release workflow |
 | No `android:debuggable` / `android:testOnly` flags | ✅ standard release build |
-| Self-updater must be strictly opt-in | ✅ `update_check_enabled` defaults to `false` |
+| Self-updater must be strictly opt-in | ⚠️ `update_check_enabled` defaults to `true` since SvagaTV 0.1.0; an F-Droid build would need it off |
 | Fastlane metadata in repo (short/full description, icon, screenshots) | ✅ as of this docs pass (en-US, ThystTV-specific) |
-| Per-release changelogs `fastlane/.../changelogs/<versionCode>.txt` | ⚠️ none yet for SvagaTV; must be committed **before tagging** each release |
+| Per-release changelogs `fastlane/.../changelogs/<versionCode>.txt` | ✅ `19.txt` for 0.1.0; must be committed **before tagging** each release |
 | **APK size ≤ ~30 MB (rule of thumb)** | ⚠️ `ThystTV-1.2.0.apk` is **34.7 MB** — see below |
 | No trackers; non-free components tolerated only to a small degree | ⚠️ ships `play-services-cronet` + ML Kit (`language-id`, `translate`) — non-free, **not** trackers; would be flagged `NonFreeComp` |
 

@@ -66,6 +66,6 @@ class LocalizedStringsTest {
 
         val russian = localized("ru")
         assertEquals("Старое имя: Viewer", russian.getString(R.string.old_username, "Viewer"))
-        assertTrue(russian.getString(R.string.external_tv_login_message).endsWith("\n• Вернитесь в ThystTV и нажмите \"Далее\"."))
+        assertTrue(russian.getString(R.string.external_tv_login_message).endsWith("\n• Вернитесь в SvagaTV и нажмите \"Далее\"."))
     }
 }

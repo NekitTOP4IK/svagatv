@@ -1,1 +1,1 @@
-Polished third-party Twitch client: floating chat, gestures, local stats
+Twitch client for Android with Svaga+ name styles, badges and social rating

@@ -1715,7 +1715,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         /** Version titles match the release list headings; their sections read as bold body text. */
-        private fun bundledChangelog() = readRawText(requireContext(), R.raw.thysttv_changelog)
+        private fun bundledChangelog() = readRawText(requireContext(), R.raw.svagatv_changelog)
             .replace(Regex("(?m)^(#{1,3}) ")) { if (it.groupValues[1].length == 1) "### " else "#### " }
 
         private fun showUpdateDialog(updateInfo: UpdateInfo) {
