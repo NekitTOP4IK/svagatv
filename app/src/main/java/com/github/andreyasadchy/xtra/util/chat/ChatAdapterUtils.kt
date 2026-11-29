@@ -42,7 +42,9 @@ import com.github.andreyasadchy.xtra.svagaplus.SvagaBadge
 import com.github.andreyasadchy.xtra.svagaplus.SvagaRepository
 import com.github.andreyasadchy.xtra.ui.chat.EmoteNameIndex
 import com.github.andreyasadchy.xtra.ui.view.CenteredImageSpan
+import com.github.andreyasadchy.xtra.svagaplus.SvagaCssStyleParser
 import com.github.andreyasadchy.xtra.ui.view.NamePaintImageSpan
+import com.github.andreyasadchy.xtra.ui.view.SvagaImageNameSpan
 import com.github.andreyasadchy.xtra.ui.view.NamePaintSpan
 import com.github.andreyasadchy.xtra.util.TwitchApiHelper
 import java.text.NumberFormat
@@ -72,6 +74,9 @@ object ChatAdapterUtils {
         val images = ArrayList<Image>()
         var imagePaint: NamePaint? = null
         var userName: String? = null
+        // Twitch's system-msg is English only; rebuild it in the app's language when we can.
+        val noticeType = UserNoticeText.type(chatMessage)
+        val systemMsg = chatMessage.systemMsg?.let { UserNoticeText.format(itemView.context, chatMessage) ?: it }
         var userNameStartIndex: Int? = null
         var wasMentioned = false
         var translated = false
@@ -154,17 +159,17 @@ object ChatAdapterUtils {
                         builderIndex += timestamp.length + 1
                     }
                 }
-                if (chatMessage.systemMsg != null) {
-                    val noticeIcon = eventIcon(chatMessage.msgId)
+                if (systemMsg != null) {
+                    val noticeIcon = eventIcon(noticeType)
                     if (noticeIcon != null) builderIndex = appendIcon(builder, noticeIcon, itemView, isLightTheme)
-                    builder.append(chatMessage.systemMsg)
-                    builder.setSpan(ForegroundColorSpan(getSavedColor("#999999", savedColors, useReadableColors, isLightTheme)), builderIndex, builderIndex + chatMessage.systemMsg.length, SPAN_EXCLUSIVE_EXCLUSIVE)
+                    builder.append(systemMsg)
+                    builder.setSpan(ForegroundColorSpan(getSavedColor("#999999", savedColors, useReadableColors, isLightTheme)), builderIndex, builderIndex + systemMsg.length, SPAN_EXCLUSIVE_EXCLUSIVE)
                     if (noticeIcon != null) {
-                        builder.setSpan(ForegroundColorSpan(primaryText(isLightTheme)), builderIndex, builderIndex + chatMessage.systemMsg.length, SPAN_EXCLUSIVE_EXCLUSIVE)
-                        builder.setSpan(StyleSpan(Typeface.BOLD), builderIndex, builderIndex + chatMessage.systemMsg.length, SPAN_EXCLUSIVE_EXCLUSIVE)
+                        builder.setSpan(ForegroundColorSpan(primaryText(isLightTheme)), builderIndex, builderIndex + systemMsg.length, SPAN_EXCLUSIVE_EXCLUSIVE)
+                        builder.setSpan(StyleSpan(Typeface.BOLD), builderIndex, builderIndex + systemMsg.length, SPAN_EXCLUSIVE_EXCLUSIVE)
                     }
                     if (showSystemMessageEmotes) {
-                        prepareEmotes(chatMessage, chatMessage.systemMsg, builder, builderIndex, images, imageClick, useReadableColors, isLightTheme, enableOverlayEmotes, useBoldNames, loggedInUser, chatUrl, getEmoteBytes, savedColors, localTwitchEmotes, showPersonalEmotes, personalEmoteSets, null, thirdPartyEmotes, cheerEmotes, savedLocalTwitchEmotes, savedLocalCheerEmotes, savedLocalEmotes)
+                        prepareEmotes(chatMessage, systemMsg, builder, builderIndex, images, imageClick, useReadableColors, isLightTheme, enableOverlayEmotes, useBoldNames, loggedInUser, chatUrl, getEmoteBytes, savedColors, localTwitchEmotes, showPersonalEmotes, personalEmoteSets, null, thirdPartyEmotes, cheerEmotes, savedLocalTwitchEmotes, savedLocalCheerEmotes, savedLocalEmotes)
                     }
                     builderIndex = builder.length
                     if (chatMessage.translatedMessage != null) {
@@ -199,18 +204,22 @@ object ChatAdapterUtils {
                 when {
                     chatMessage.reward?.title != null && chatMessage.systemMsg == null ->
                         itemView.background = ChatAccentBarDrawable(accentOf(chatMessage) ?: rewardColor(chatMessage.reward))
-                    eventIcon(chatMessage.msgId) != null ->
-                        itemView.background = ChatAccentBarDrawable(accentOf(chatMessage) ?: ChatAccentBarDrawable.TWITCH_PURPLE)
+                    eventIcon(noticeType) != null ->
+                        itemView.background = ChatAccentBarDrawable(noticeAccent(noticeType) ?: accentOf(chatMessage) ?: ChatAccentBarDrawable.TWITCH_PURPLE)
                     else -> itemView.setBackgroundResource(0)
                 }
             }
             else -> {
+                // "Highlight my message" reads like any redemption: "Redeems: Highlight my message (cost)".
+                if (chatMessage.reward?.id == ChannelRewardChatInfo.HIGHLIGHT_ID && chatMessage.reward.title == null) {
+                    chatMessage.reward.title = itemView.context.getString(R.string.channel_rewards_highlight)
+                }
                 // Twitch-marked messages get a header with an icon, like Twitch's own chat.
-                if (chatMessage.systemMsg != null) {
-                    builderIndex = appendEventHeader(builder, chatMessage.systemMsg, eventIcon(chatMessage.msgId), itemView, isLightTheme)
+                if (systemMsg != null) {
+                    builderIndex = appendEventHeader(builder, systemMsg, eventIcon(noticeType), itemView, isLightTheme)
                 } else if (chatMessage.msgId != null && chatMessage.reward?.title == null) {
                     val msgId = TwitchApiHelper.getMessageIdString(chatMessage.msgId) ?: chatMessage.msgId
-                    builderIndex = appendEventHeader(builder, msgId, eventIcon(chatMessage.msgId), itemView, isLightTheme)
+                    builderIndex = appendEventHeader(builder, msgId, eventIcon(noticeType), itemView, isLightTheme)
                 }
                 if (chatMessage.isFirst && firstMsgVisibility == 0) {
                     builderIndex = appendEventHeader(builder, firstChatMsg, R.drawable.ic_chat_first, itemView, isLightTheme)
@@ -239,6 +248,12 @@ object ChatAdapterUtils {
                         builder.setSpan(ForegroundColorSpan(getSavedColor("#999999", savedColors, useReadableColors, isLightTheme)), builderIndex, builderIndex + timestamp.length, SPAN_EXCLUSIVE_EXCLUSIVE)
                         builderIndex += timestamp.length + 1
                     }
+                }
+                // Shared chat: the avatar of the channel the line came from, like Twitch.
+                chatMessage.sourceChannelImage?.let { image ->
+                    builder.append(". ")
+                    builder.setSpan(ForegroundColorSpan(Color.TRANSPARENT), builderIndex, builderIndex + 1, SPAN_EXCLUSIVE_EXCLUSIVE)
+                    images.add(Image(url1x = image, url2x = image, url3x = image, url4x = image, start = builderIndex++, end = builderIndex++))
                 }
                 chatMessage.badges?.forEach { chatBadge ->
                     val badge = synchronized(channelBadges) {
@@ -425,7 +440,11 @@ object ChatAdapterUtils {
                     }
                     if (!appliedStvPaint && svagaContext != null && svagaContext.repository.isStylesEnabled()) {
                         svagaProfile?.paint?.let { svagaPaint ->
-                            if (svagaPaint.type != null && svagaPaint.colors != null && svagaPaint.colorPositions != null) {
+                            if (svagaPaint.type == SvagaCssStyleParser.TYPE_IMAGE && !svagaPaint.imageUrl.isNullOrBlank()) {
+                                // Image presets load like 7TV image paints (see loadImages).
+                                imagePaint = svagaPaint
+                                userNameStartIndex = builderIndex
+                            } else if (svagaPaint.type != null && svagaPaint.colors != null && svagaPaint.colorPositions != null) {
                                 builder.setSpan(
                                     NamePaintSpan(
                                         userName,
@@ -461,6 +480,12 @@ object ChatAdapterUtils {
                     val result = prepareEmotes(chatMessage, chatMessage.message, builder, builderIndex, images, imageClick, useReadableColors, isLightTheme, enableOverlayEmotes, useBoldNames, loggedInUser, chatUrl, getEmoteBytes, savedColors, localTwitchEmotes, showPersonalEmotes, personalEmoteSets, stvUser, thirdPartyEmotes, cheerEmotes, savedLocalTwitchEmotes, savedLocalCheerEmotes, savedLocalEmotes)
                     wasMentioned = result
                     builderIndex = builder.length
+                    // "Highlight my message": only the text on Twitch's purple, in white; the row
+                    // keeps the redemption's own background.
+                    if (chatMessage.reward?.id == ChannelRewardChatInfo.HIGHLIGHT_ID && builderIndex > msgStart) {
+                        builder.setSpan(android.text.style.BackgroundColorSpan(HIGHLIGHT_BLOCK), msgStart, builderIndex, SPAN_EXCLUSIVE_EXCLUSIVE)
+                        builder.setSpan(ForegroundColorSpan(android.graphics.Color.WHITE), msgStart, builderIndex, SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
                     if (chatMessage.isDeleted && builderIndex > msgStart) {
                         builder.setSpan(StrikethroughSpan(), msgStart, builderIndex, SPAN_EXCLUSIVE_EXCLUSIVE)
                         builder.setSpan(ForegroundColorSpan(getSavedColor("#888888", savedColors, useReadableColors, isLightTheme)), msgStart, builderIndex, SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -482,7 +507,7 @@ object ChatAdapterUtils {
                     chatMessage.reward?.id != null && firstMsgVisibility < 2 ->
                         itemView.background = ChatAccentBarDrawable(accentOf(chatMessage) ?: rewardColor(chatMessage.reward))
                     chatMessage.systemMsg != null || chatMessage.msgId != null ->
-                        itemView.background = ChatAccentBarDrawable(accentOf(chatMessage) ?: ChatAccentBarDrawable.TWITCH_PURPLE)
+                        itemView.background = ChatAccentBarDrawable(noticeAccent(noticeType) ?: accentOf(chatMessage) ?: ChatAccentBarDrawable.TWITCH_PURPLE)
                     wasMentioned -> itemView.setBackgroundResource(R.color.chatMessageMention)
                     svagaContext?.enableZebraStripes == true && svagaContext.rowPosition % 2 == 1 -> {
                         itemView.setBackgroundColor(if (isLightTheme) 0x0A000000 else 0x10FFFFFF)
@@ -497,6 +522,11 @@ object ChatAdapterUtils {
     /** Twitch notice types that get an icon and an accent bar. */
     private val EVENT_ICONS = mapOf(
         "announcement" to R.drawable.ic_chat_announcement,
+        "modiversary" to R.drawable.ic_chat_mod,
+        "charitydonation" to R.drawable.ic_chat_gift,
+        "rewardgift" to R.drawable.ic_chat_gift,
+        "ritual" to R.drawable.ic_chat_first,
+        "unraid" to R.drawable.ic_chat_raid,
         "sub" to R.drawable.ic_chat_sub,
         "resub" to R.drawable.ic_chat_sub,
         "primepaidupgrade" to R.drawable.ic_chat_sub,
@@ -517,6 +547,14 @@ object ChatAdapterUtils {
 
     fun eventIcon(msgId: String?): Int? = msgId?.let { EVENT_ICONS[it] }
 
+    /** Twitch's own colour for a notice type: moderator anniversaries are moderator green. */
+    private fun noticeAccent(type: String?): Int? = if (type == "modiversary") MOD_GREEN else null
+
+    private const val MOD_GREEN = 0xFF00AD03.toInt()
+
+    /** Twitch's highlighted-message purple behind the message text. */
+    private const val HIGHLIGHT_BLOCK = 0xFF755EBC.toInt()
+
     private fun primaryText(isLightTheme: Boolean) = if (isLightTheme) 0xFF0E0E10.toInt() else 0xFFEFEFF1.toInt()
 
     /** Inline icon sized to the line, tinted like the text; returns the new end index. */
@@ -527,7 +565,8 @@ object ChatAdapterUtils {
         drawable.setTint(primaryText(isLightTheme))
         val start = builder.length
         builder.append("\u00A0 ")
-        builder.setSpan(android.text.style.ImageSpan(drawable, android.text.style.ImageSpan.ALIGN_BOTTOM), start, start + 1, SPAN_EXCLUSIVE_EXCLUSIVE)
+        // Centred on the text like emotes; ALIGN_BOTTOM sat on the line bottom, below the header text.
+        builder.setSpan(CenteredImageSpan(drawable), start, start + 1, SPAN_EXCLUSIVE_EXCLUSIVE)
         return builder.length
     }
 
@@ -937,7 +976,9 @@ object ChatAdapterUtils {
                                 }
                                 try {
                                     builder.setSpan(
-                                        NamePaintImageSpan(
+                                        if (imagePaint.id?.startsWith("svaga:") == true) {
+                                            SvagaImageNameSpan(userName!!, imagePaint.shadows, result)
+                                        } else NamePaintImageSpan(
                                             userName!!,
                                             imagePaint.shadows,
                                             (itemView.background as? ColorDrawable)?.color,

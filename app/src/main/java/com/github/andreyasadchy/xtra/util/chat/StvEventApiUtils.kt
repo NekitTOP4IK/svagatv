@@ -69,7 +69,10 @@ object StvEventApiUtils {
     private fun parseEmote(value: JSONObject?, useWebp: Boolean, channelSet: Boolean): Emote? {
         val objectData = value?.optJSONObject("data")
         return if (objectData != null) {
-            val name = if (!objectData.isNull("name")) objectData.optString("name").takeIf { it.isNotBlank() } else null
+            // The name in this set (an alias, or the new name after a rename), as the initial
+            // load uses; data.name is the emote's original name in the 7TV library.
+            val name = value.optString("name").takeIf { !value.isNull("name") && it.isNotBlank() }
+                ?: if (!objectData.isNull("name")) objectData.optString("name").takeIf { it.isNotBlank() } else null
             val host = objectData.optJSONObject("host")
             if (name != null && host != null) {
                 val template = if (!host.isNull("url")) host.optString("url").takeIf { it.isNotBlank() } else null
@@ -100,7 +103,8 @@ object StvEventApiUtils {
                         url4x = urls.getOrNull(3) ?: if (urls.isEmpty()) "https:${template}/4x.webp" else null,
                         format = urls.getOrNull(0)?.substringAfterLast(".") ?: "webp",
                         isAnimated = if (!objectData.isNull("animated")) objectData.optBoolean("animated") else true,
-                        isOverlayEmote = objectData.optInt("flags") == 1,
+                        // Zero-width is flag 1 of the set entry, as in the initial load.
+                        isOverlayEmote = value.optInt("flags") == 1,
                         source = if (channelSet) Emote.CHANNEL_STV else Emote.PERSONAL_STV,
                     )
                 } else null

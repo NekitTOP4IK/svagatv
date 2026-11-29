@@ -1,5 +1,7 @@
 package com.github.andreyasadchy.xtra.ui.chat
 
+import com.github.andreyasadchy.xtra.util.chat.RoomStateNotices
+import com.github.andreyasadchy.xtra.util.chat.ChannelPredictionParser
 import android.content.ContentResolver
 import android.content.Context
 import android.os.SystemClock
@@ -158,13 +160,13 @@ class ChatViewModel : ViewModel {
     }
 
     /** The points pill in the chat bar: the channel's points icon and your balance. */
-    data class PointsPill(val iconUrl: String?, val balance: Int?, val free: Boolean)
+    data class PointsPill(val iconUrl: String?, val balance: Int?, val free: Boolean, val name: String? = null)
 
     val pointsPill = MutableStateFlow<PointsPill?>(null)
 
     /** Called by the rewards sheet with a fresh balance. */
     fun updatePointsBalance(balance: Int, free: Boolean, iconUrl: String?) {
-        pointsPill.value = PointsPill(iconUrl ?: pointsPill.value?.iconUrl, if (free) null else balance, free)
+        pointsPill.value = PointsPill(iconUrl ?: pointsPill.value?.iconUrl, if (free) null else balance, free, pointsPill.value?.name)
     }
 
     /** Your badges/colour on this channel from the last USERSTATE (needs the chat write socket). */
@@ -190,11 +192,30 @@ class ChatViewModel : ViewModel {
     val cheerEmotes = mutableListOf<CheerEmote>()
 
     val roomState = MutableStateFlow<RoomState?>(null)
+    /** Short notices for the chat's toast (rejected messages, reconnecting), after Frosty. */
+    val notices = MutableSharedFlow<String>(extraBufferCapacity = 8)
     /** Raid, poll and prediction cards. The chat view renders them and reports when the viewer closes one. */
     internal val raid = ChatCardSlot<Raid>(viewModelScope)
     val raidClicked = MutableStateFlow<Raid?>(null)
     internal val poll = ChatCardSlot<Poll>(viewModelScope)
+    /** The channel's poll even after its card was closed; the poll sheet reads it. */
+    val currentPoll = MutableStateFlow<Poll?>(null)
+    /** Votes cast from this app: poll id to choice id. */
+    val pollVotes = MutableStateFlow<Map<String, String>>(emptyMap())
+    /** Extra votes bought with channel points from this app: poll id to count. */
+    val pollExtraVotes = MutableStateFlow<Map<String, Int>>(emptyMap())
     internal val prediction = ChatCardSlot<Prediction>(viewModelScope)
+    /** The channel's prediction even after its card was closed: the rewards sheet and the bet sheet read it. */
+    val currentPrediction = MutableStateFlow<Prediction?>(null)
+    /** Bets made from this app, by prediction id: the outcome and the points put on it. */
+    val predictionBets = MutableStateFlow<Map<String, Pair<String, Int>>>(emptyMap())
+    /** Twitch answered EVENT_MANAGER: this account manages predictions on the channel and cannot bet. */
+    val predictionManager = MutableStateFlow(false)
+
+    fun recordPredictionBet(eventId: String, outcomeId: String, points: Int) {
+        val previous = predictionBets.value[eventId]?.takeIf { it.first == outcomeId }?.second ?: 0
+        predictionBets.value = predictionBets.value + (eventId to (outcomeId to previous + points))
+    }
     private val _streamInfo = MutableStateFlow<PubSubUtils.StreamInfo?>(null)
     val streamInfo: StateFlow<PubSubUtils.StreamInfo?> = _streamInfo
     private val _playbackMessage = MutableStateFlow<PubSubUtils.PlaybackMessage?>(null)
@@ -242,6 +263,7 @@ class ChatViewModel : ViewModel {
             messageStore.limit = applicationContext.prefs().getInt(C.CHAT_LIMIT, 600)
             this.streamId = streamId
             svagaRepository?.openChannel(channelLogin)
+            readConnectedBefore = false
             startLiveChat(channelId, channelLogin)
             addChatter(channelName, channelLogin)
             loadEmotes(channelId, channelLogin)
@@ -689,39 +711,15 @@ class ChatViewModel : ViewModel {
     fun loadRecentMessages(networkLibrary: String?, channelLogin: String) {
         viewModelScope.launch {
             try {
-                val list = mutableListOf<ChatMessage>()
-                playerRepository.loadRecentMessages(networkLibrary, channelLogin, applicationContext.prefs().getInt(C.CHAT_RECENT_LIMIT, 100).toString()).messages.forEach { message ->
-                    when {
-                        message.contains("PRIVMSG") -> RecentMessageUtils.parseChatMessage(message, false)
-                        message.contains("USERNOTICE") -> {
-                            if (applicationContext.prefs().getBoolean(C.CHAT_SHOW_USERNOTICE, true)) {
-                                RecentMessageUtils.parseChatMessage(message, true)
-                            } else null
-                        }
-                        message.contains("CLEARMSG") -> {
-                            if (applicationContext.prefs().getBoolean(C.CHAT_SHOW_CLEARMSG, true)) {
-                                val pair = RecentMessageUtils.parseClearMessage(message)
-                                val deletedMessage = pair.second?.let { targetId -> list.find { it.id == targetId } }
-                                getClearMessage(pair.first, deletedMessage, applicationContext.prefs().getString(C.UI_NAME_DISPLAY, "0"))
-                            } else null
-                        }
-                        message.contains("CLEARCHAT") -> {
-                            if (applicationContext.prefs().getBoolean(C.CHAT_SHOW_CLEARCHAT, true)) {
-                                RecentMessageUtils.parseClearChat(applicationContext, message)
-                            } else null
-                        }
-                        message.contains("NOTICE") -> RecentMessageUtils.parseNotice(applicationContext, message)
-                        else -> null
-                    }?.let {
-                        if (it.reply?.message != null) {
-                            list.add(ChatMessage(
-                                reply = it.reply,
-                                isReply = true,
-                                replyParent = it,
-                            ))
-                        }
-                        list.add(it)
-                    }
+                val list = parseRecentMessages(
+                    playerRepository.loadRecentMessages(networkLibrary, channelLogin, applicationContext.prefs().getInt(C.CHAT_RECENT_LIMIT, 100).toString()).messages
+                )
+                // History goes straight into the store: give it what live lines get in onMessage
+                // (reward title and cost, channel colour, shared-chat source), so both look the same.
+                list.forEach { message ->
+                    rewardChatInfo?.enrich(message.reward)
+                    if (message.accentColor == null) message.accentColor = channelAccentColor
+                    resolveSharedSource(message)
                 }
                 if (list.isNotEmpty() && messageStore.prepend(list)) {
                     scheduleMessageDrain()
@@ -730,6 +728,96 @@ class ChatViewModel : ViewModel {
 
             }
         }
+    }
+
+    /** The room's full state since this connection joined, to tell what a ROOMSTATE changed. */
+    private var fullRoomState: RoomState? = null
+
+    /** A ROOMSTATE: updates the chat bar's mode chips and writes chat mode changes into chat. */
+    private fun onRoomStateUpdate(update: RoomState?) {
+        roomState.value = debugTracker.roomState(update)
+        update ?: return
+        val previous = fullRoomState
+        fullRoomState = RoomStateNotices.merge(previous, update)
+        RoomStateNotices.changes(applicationContext, previous, update).forEach { onMessage(ChatMessage(systemMsg = it)) }
+    }
+
+    /** The read socket connected before on this channel: the next connect is a reconnect. */
+    @Volatile
+    private var readConnectedBefore = false
+
+    /** Called when a chat read socket connects; after a drop or a return, fills the gap. */
+    private fun onReadConnected(channelLogin: String) {
+        if (readConnectedBefore && applicationContext.prefs().getBoolean(C.CHAT_RECENT, true)) {
+            loadMissedMessages(channelLogin)
+        }
+        readConnectedBefore = true
+    }
+
+    /**
+     * Messages sent while the chat was disconnected: recent messages newer than the last one
+     * shown and not already in the chat, added in order.
+     */
+    private fun loadMissedMessages(channelLogin: String) {
+        val (since, known) = synchronized(chatMessages) {
+            (chatMessages.mapNotNull { it.timestamp.takeIf { _ -> it.id != null } }.maxOrNull() ?: 0L) to chatMessages.mapNotNull { it.id }.toHashSet()
+        }
+        if (since == 0L) return
+        viewModelScope.launch {
+            try {
+                val missed = parseRecentMessages(
+                    playerRepository.loadRecentMessages(
+                        applicationContext.prefs().getString(C.NETWORK_LIBRARY, "OkHttp"), channelLogin,
+                        applicationContext.prefs().getInt(C.CHAT_RECENT_LIMIT, 100).toString(),
+                    ).messages
+                ).filter { message ->
+                    val time = message.timestamp ?: message.replyParent?.timestamp
+                    time != null && time > since && (message.id ?: message.replyParent?.id)?.let { it !in known } != false
+                }
+                missed.forEach { onMessage(it) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    private fun parseRecentMessages(messages: List<String>): List<ChatMessage> {
+        val list = mutableListOf<ChatMessage>()
+        messages.forEach { message ->
+            when {
+                message.contains("PRIVMSG") -> RecentMessageUtils.parseChatMessage(message, false)
+                message.contains("USERNOTICE") -> {
+                    if (applicationContext.prefs().getBoolean(C.CHAT_SHOW_USERNOTICE, true)) {
+                        RecentMessageUtils.parseChatMessage(message, true)
+                    } else null
+                }
+                message.contains("CLEARMSG") -> {
+                    if (applicationContext.prefs().getBoolean(C.CHAT_SHOW_CLEARMSG, true)) {
+                        val pair = RecentMessageUtils.parseClearMessage(message)
+                        val deletedMessage = pair.second?.let { targetId -> list.find { it.id == targetId } }
+                        getClearMessage(pair.first, deletedMessage, applicationContext.prefs().getString(C.UI_NAME_DISPLAY, "0"))
+                    } else null
+                }
+                message.contains("CLEARCHAT") -> {
+                    if (applicationContext.prefs().getBoolean(C.CHAT_SHOW_CLEARCHAT, true)) {
+                        RecentMessageUtils.parseClearChat(applicationContext, message)
+                    } else null
+                }
+                message.contains("NOTICE") -> RecentMessageUtils.parseNotice(applicationContext, message)
+                else -> null
+            }?.let {
+                if (it.reply?.message != null) {
+                    list.add(ChatMessage(
+                        reply = it.reply,
+                        isReply = true,
+                        replyParent = it,
+                    ))
+                }
+                list.add(it)
+            }
+        }
+        return list
     }
 
     fun checkTranslateAllMessages(id: String) {
@@ -768,8 +856,62 @@ class ChatViewModel : ViewModel {
         )
     }
 
+    /** Shared chat channels: id to (name, avatar), and the ids being looked up. */
+    private val sharedChannels = HashMap<String, Pair<String?, String?>>()
+    private val sharedLookups = HashSet<String>()
+
+    /** Gives a shared-chat line its source channel's avatar, looking the channel up once. */
+    private fun resolveSharedSource(message: ChatMessage) {
+        val id = message.sourceChannelId ?: return
+        val known = synchronized(sharedChannels) {
+            sharedChannels[id] ?: null.also { if (!sharedLookups.add(id)) return }
+        }
+        if (known != null) {
+            message.sourceChannelName = known.first
+            message.sourceChannelImage = known.second
+            return
+        }
+        viewModelScope.launch {
+            val user = try {
+                graphQLRepository.loadQueryUsersStream(
+                    applicationContext.prefs().getString(C.NETWORK_LIBRARY, "OkHttp"),
+                    TwitchApiHelper.getGQLHeaders(applicationContext),
+                    ids = listOf(id),
+                ).data?.users?.firstOrNull()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            val entry = (user?.displayName ?: user?.login) to user?.profileImageURL
+            synchronized(sharedChannels) {
+                sharedLookups.remove(id)
+                if (user != null) sharedChannels[id] = entry
+            }
+            if (user == null) return@launch
+            synchronized(chatMessages) {
+                chatMessages.forEach {
+                    if (it.sourceChannelId == id) {
+                        it.sourceChannelName = entry.first
+                        it.sourceChannelImage = entry.second
+                    }
+                }
+            }
+            if (!reloadMessages.value) reloadMessages.value = true
+        }
+    }
+
     fun onMessage(message: ChatMessage) {
-        rewardChatInfo?.enrich(message.reward)
+        resolveSharedSource(message)
+        rewardChatInfo?.let { info ->
+            info.enrich(message.reward)
+            // A reward created or re-enabled after the chat loaded the catalog: read it again
+            // (once per reward) so "Redeems" gets its title, here and on the lines already shown.
+            val id = message.reward?.id
+            if (id != null && message.reward.title == null && id != ChannelRewardChatInfo.HIGHLIGHT_ID && synchronized(unknownRewards) { unknownRewards.add(id) }) {
+                rewardInfoLogin?.let { refreshRewardChatInfo(it) }
+            }
+        }
         if (message.accentColor == null) message.accentColor = channelAccentColor
         if (message.color != null && message.userLogin != null && message.userLogin.equals(debugTracker.channelLogin, true)) {
             broadcasterColor = message.color
@@ -802,6 +944,7 @@ class ChatViewModel : ViewModel {
 
     fun startLiveChat(channelId: String?, channelLogin: String) {
         stopLiveChat()
+        fullRoomState = null
         started = true
         selfState = null
         debugTracker.start(channelId, channelLogin)
@@ -996,10 +1139,50 @@ class ChatViewModel : ViewModel {
     }
 
     /** Loads reward titles/costs/colours and the points icon (works signed out too). */
+    /** A prediction update from PubSub, or the one already running when the chat was joined. */
+    private fun applyPrediction(it: Prediction) {
+        currentPrediction.value = it.takeIf { _ -> predictionPhase(it.status) != CardPhase.ENDED }
+        prediction.update(it.id, it, predictionPhase(it.status), predictionReopens(it.status)) {
+            if (it.createdAt != null && it.predictionWindowSeconds != null) {
+                it.createdAt + it.predictionWindowSeconds * 1000L - System.currentTimeMillis()
+            } else null
+        }
+    }
+
+    /** PubSub only reports changes: read a prediction that is already open or locked. */
+    private fun loadCurrentPrediction(channelLogin: String) {
+        if (!applicationContext.prefs().getBoolean(C.CHAT_PREDICTIONS_SHOW, true)) return
+        viewModelScope.launch {
+            val found = try {
+                ChannelPredictionParser.parse(
+                    graphQLRepository.loadChannelPrediction(
+                        applicationContext.prefs().getString(C.NETWORK_LIBRARY, "OkHttp"),
+                        TwitchApiHelper.getGQLHeaders(applicationContext),
+                        channelLogin,
+                    )
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            } ?: return@launch
+            // A PubSub update that arrived meanwhile is newer.
+            if (currentPrediction.value == null) applyPrediction(found)
+        }
+    }
+
+    /** Reward ids not in the loaded catalog, each refreshed once. */
+    private val unknownRewards = mutableSetOf<String>()
+    @Volatile
+    private var rewardInfoLogin: String? = null
+
     private fun loadRewardChatInfo(channelLogin: String) {
         rewardChatInfo = null
         pointsPill.value = null
         channelAccentColor = null
+        rewardInfoLogin = channelLogin
+        synchronized(unknownRewards) { unknownRewards.clear() }
+        loadCurrentPrediction(channelLogin)
         viewModelScope.launch {
             val accent = try {
                 graphQLRepository.loadChannelAccentColor(
@@ -1016,6 +1199,16 @@ class ChatViewModel : ViewModel {
             synchronized(chatMessages) { chatMessages.forEach { it.accentColor = accent } }
             if (!reloadMessages.value) reloadMessages.value = true
         }
+        refreshRewardChatInfo(channelLogin)
+    }
+
+    /** Reads the points balance again (after spending points on poll votes). */
+    fun refreshPoints() {
+        rewardInfoLogin?.let { refreshRewardChatInfo(it) }
+    }
+
+    /** Loads the channel's rewards and points icon, then labels the redemptions already in chat. */
+    private fun refreshRewardChatInfo(channelLogin: String) {
         viewModelScope.launch {
             val response = try {
                 val prefs = applicationContext.prefs()
@@ -1031,7 +1224,7 @@ class ChatViewModel : ViewModel {
             val points = response.data?.community?.channel?.self?.communityPoints
             val info = response.chatInfo() ?: return@launch
             info.highlightTitle = ContextCompat.getString(applicationContext, R.string.channel_rewards_highlight)
-            pointsPill.value = PointsPill(info.pointsIconUrl, points?.balance, points?.canRedeemRewardsForFree == true)
+            pointsPill.value = PointsPill(info.pointsIconUrl, points?.balance, points?.canRedeemRewardsForFree == true, response.data?.community?.channel?.communityPointsSettings?.name?.takeIf { it.isNotBlank() })
             rewardChatInfo = info
             var changed = false
             synchronized(chatMessages) {
@@ -1107,7 +1300,9 @@ class ChatViewModel : ViewModel {
         stopLiveChat()
         raid.reset()
         poll.reset()
+        currentPoll.value = null
         prediction.reset()
+        currentPrediction.value = null
         clearChatMessages()
         onMessage(ChatMessage(systemMsg = ContextCompat.getString(applicationContext, R.string.disconnected)))
         roomState.value = RoomState("0", "-1", "0", "0", "0")
@@ -1129,6 +1324,7 @@ class ChatViewModel : ViewModel {
         override suspend fun onConnect() {
             debugTracker.read.connected()
             onMessage(ChatMessage(systemMsg = ContextCompat.getString(applicationContext, R.string.chat_join).format(channelLogin)))
+            onReadConnected(channelLogin)
         }
 
         override suspend fun onChatMessage(message: String, userNotice: Boolean) {
@@ -1179,6 +1375,7 @@ class ChatViewModel : ViewModel {
         override suspend fun onNotice(message: String) {
             if (!isLoggedIn) {
                 val result = ChatUtils.parseNotice(applicationContext, message)
+                if (result.second in ROOM_MODE_NOTICES) return
                 val chatMessage = result.first
                 val messageId = result.second
                 onMessage(chatMessage)
@@ -1189,7 +1386,7 @@ class ChatViewModel : ViewModel {
         }
 
         override suspend fun onRoomState(message: String) {
-            roomState.value = debugTracker.roomState(ChatUtils.parseRoomState(message))
+            onRoomStateUpdate(ChatUtils.parseRoomState(message))
         }
 
         override suspend fun onDisconnect(message: String, fullMsg: String?) {
@@ -1198,6 +1395,7 @@ class ChatViewModel : ViewModel {
                 systemMsg = ContextCompat.getString(applicationContext, R.string.chat_disconnect).format(channelLogin, message),
                 fullMsg = fullMsg
             ))
+            if (autoReconnect) notices.tryEmit(ContextCompat.getString(applicationContext, R.string.chat_reconnecting))
         }
     }
 
@@ -1216,6 +1414,13 @@ class ChatViewModel : ViewModel {
             val result = ChatUtils.parseNotice(applicationContext, message)
             val chatMessage = result.first
             val messageId = result.second
+            // Chat modes are announced from ROOMSTATE; Twitch's own notice would repeat them.
+            if (messageId in ROOM_MODE_NOTICES) return
+            // Twitch refusing your own message (slow mode, duplicate, banned...) is a toast, as on Frosty.
+            if (messageId?.startsWith("msg_") == true && chatMessage.systemMsg != null) {
+                notices.tryEmit(chatMessage.systemMsg)
+                return
+            }
             onMessage(chatMessage)
             if (messageId == "unraid") {
                 raid.close()
@@ -1258,6 +1463,7 @@ class ChatViewModel : ViewModel {
         override suspend fun onConnect() {
             debugTracker.read.connected()
             onMessage(ChatMessage(systemMsg = ContextCompat.getString(applicationContext, R.string.chat_join).format(channelLogin)))
+            onReadConnected(channelLogin)
         }
 
         override suspend fun onWelcomeMessage(sessionId: String) {
@@ -1301,7 +1507,7 @@ class ChatViewModel : ViewModel {
         }
 
         override suspend fun onRoomState(event: JSONObject, timestamp: String?) {
-            roomState.value = debugTracker.roomState(EventSubUtils.parseRoomState(event))
+            onRoomStateUpdate(EventSubUtils.parseRoomState(event))
         }
 
         override suspend fun onDisconnect(message: String, fullMsg: String?) {
@@ -1368,7 +1574,7 @@ class ChatViewModel : ViewModel {
                 val balance = data.optJSONObject("balance")
                 if (balance != null && balance.optString("channel_id") == channelId && balance.has("balance")) {
                     val current = pointsPill.value
-                    if (current?.free != true) pointsPill.value = PointsPill(current?.iconUrl, balance.optInt("balance"), false)
+                    if (current?.free != true) pointsPill.value = PointsPill(current?.iconUrl, balance.optInt("balance"), false, current?.name)
                 }
             }
             if (notifyPoints) {
@@ -1451,6 +1657,7 @@ class ChatViewModel : ViewModel {
         override suspend fun onPollUpdate(message: JSONObject) {
             if (showPolls) {
                 PubSubUtils.onPollUpdate(message)?.let {
+                    currentPoll.value = it.takeIf { _ -> pollPhase(it.status) != CardPhase.ENDED }
                     poll.update(it.id, it, pollPhase(it.status), pollReopens(it.status)) {
                         it.remainingMilliseconds?.toLong()
                     }
@@ -1460,13 +1667,7 @@ class ChatViewModel : ViewModel {
 
         override suspend fun onPredictionUpdate(message: JSONObject) {
             if (showPredictions) {
-                PubSubUtils.onPredictionUpdate(message)?.let {
-                    prediction.update(it.id, it, predictionPhase(it.status), predictionReopens(it.status)) {
-                        if (it.createdAt != null && it.predictionWindowSeconds != null) {
-                            it.createdAt + it.predictionWindowSeconds * 1000L - System.currentTimeMillis()
-                        } else null
-                    }
-                }
+                PubSubUtils.onPredictionUpdate(message)?.let { applyPrediction(it) }
             }
         }
 
@@ -3011,6 +3212,11 @@ class ChatViewModel : ViewModel {
     }
 
     companion object {
+        /** Twitch NOTICE ids for chat mode changes, announced from ROOMSTATE instead. */
+        private val ROOM_MODE_NOTICES = setOf(
+            "emote_only_on", "emote_only_off", "subs_on", "subs_off", "followers_on", "followers_on_zero",
+            "followers_off", "slow_on", "slow_off", "r9k_on", "r9k_off",
+        )
         private const val MAX_STV_EVENT_LINES = 5
         private const val MESSAGE_BATCH_MS = 100L
 

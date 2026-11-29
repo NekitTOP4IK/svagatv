@@ -87,17 +87,9 @@
             android:paddingHorizontal="12dp"
             android:paddingVertical="10dp">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/channel_rewards_you"
-                android:textAppearance="?attr/textAppearanceLabelSmall"
-                android:textColor="#ADADB8" />
-
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
@@ -116,15 +108,6 @@
                     android:textSize="16sp"
                     tools:text="GreatNekitTOP4IK" />
             </LinearLayout>
-
-            <TextView
-                android:id="@+id/selfNote"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:textAppearance="?attr/textAppearanceBodySmall"
-                android:textColor="#ADADB8"
-                android:visibility="gone" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
@@ -169,6 +152,15 @@
                 android:visibility="gone" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
+
+    <!-- The channel's prediction and poll, as Twitch lists them above the rewards. Built in code. -->
+    <LinearLayout
+        android:id="@+id/eventCards"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="vertical"
+        android:visibility="gone" />
 
     <FrameLayout
         android:id="@+id/rewardsScroll"

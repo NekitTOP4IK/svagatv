@@ -15,7 +15,8 @@ class ChannelPointRewardsResponse(val errors: List<Error>? = null, val data: Dat
     @Serializable class Self(val communityPoints: Points? = null)
     /** `canRedeemRewardsForFree`: the broadcaster (and Twitch staff cases) spend nothing. */
     @Serializable class Points(val balance: Int? = null, val canRedeemRewardsForFree: Boolean? = null)
-    @Serializable class Settings(val customRewards: List<Reward?>? = null, val automaticRewards: List<AutomaticReward?>? = null, val image: Image? = null)
+    /** [name]: the channel's own name for its points ("Соц кредиты"). */
+    @Serializable class Settings(val customRewards: List<Reward?>? = null, val automaticRewards: List<AutomaticReward?>? = null, val image: Image? = null, val name: String? = null)
     @Serializable class AutomaticReward(
         val id: String? = null,
         val type: String? = null,
@@ -155,7 +156,7 @@ class ChannelPointRewardRedemptionResponse(val errors: List<Error>? = null, val 
             payload?.error?.code == ALREADY_COMMITTED -> Outcome.SUCCESS
             payload?.error != null -> Outcome.REJECTED
             // Twitch refuses an unverified client before running the mutation, so nothing was spent.
-            errors?.any { it.message == "failed integrity check" } == true -> Outcome.REJECTED
+            errors?.any { it.message == FAILED_INTEGRITY } == true -> Outcome.REJECTED
             // An unknown persisted query is refused before anything runs.
             errors?.any { it.message == "PersistedQueryNotFound" } == true -> Outcome.REJECTED
             !errors.isNullOrEmpty() -> Outcome.UNKNOWN
@@ -176,5 +177,7 @@ class ChannelPointRewardRedemptionResponse(val errors: List<Error>? = null, val 
         /** Twitch refused the request before running the mutation. */
         fun refused(code: String) = ChannelPointRewardRedemptionResponse(data = Data(Payload(RedemptionError(code))))
         private const val ALREADY_COMMITTED = "TRANSACTION_ALREADY_COMMITTED"
+        /** GraphQL error of a client without a valid Client-Integrity token. */
+        const val FAILED_INTEGRITY = "failed integrity check"
     }
 }

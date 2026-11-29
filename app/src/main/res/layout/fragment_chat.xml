@@ -25,19 +25,33 @@
                 android:layout_height="match_parent"
                 tools:listitem="@layout/chat_list_item" />
 
-            <Button
+            <!-- Auto-scroll paused: back to the newest, with how many came in (after Frosty). -->
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnDown"
-                style="?attr/elevatedButtonStyle"
+                style="?attr/materialButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="40dp"
+                android:layout_gravity="bottom|center_horizontal"
+                android:layout_marginBottom="8dp"
+                android:fontFeatureSettings="tnum"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:paddingHorizontal="14dp"
+                android:text="@string/scroll_down"
+                android:textAllCaps="false"
+                android:visibility="gone"
+                app:cornerRadius="4dp"
+                app:elevation="4dp"
+                app:icon="@drawable/baseline_arrow_downward_24"
+                app:iconSize="18dp"
+                tools:visibility="visible" />
+
+            <!-- Notices about the chat (copied, rejected messages, reconnecting), after Frosty. -->
+            <com.github.andreyasadchy.xtra.ui.view.ChatToastView
+                android:id="@+id/chatToast"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_gravity="bottom"
-                android:layout_marginStart="4dp"
-                android:layout_marginLeft="4dp"
-                android:layout_marginEnd="4dp"
-                android:layout_marginRight="4dp"
-                android:text="@string/scroll_down"
-                android:visibility="gone"
-                tools:visibility="visible" />
+                android:layout_gravity="top" />
         </com.github.andreyasadchy.xtra.ui.view.PipChatViewport>
 
         <LinearLayout
@@ -386,6 +400,8 @@
             app:tint="?attr/colorControlNormal" />
     </androidx.constraintlayout.widget.ConstraintLayout>
 
+    <!-- Poll banner, the same as the prediction one: label, a flipping line (title, leading
+         choice), the Vote button and the time left along the bottom. -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/pollLayout"
         android:layout_width="match_parent"
@@ -394,7 +410,7 @@
         android:layout_marginTop="4dp"
         android:layout_marginEnd="4dp"
         android:layout_marginBottom="4dp"
-        android:background="?attr/chatStatus"
+        android:background="@drawable/bg_prediction_banner"
         android:visibility="gone"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -402,61 +418,84 @@
         tools:visibility="visible">
 
         <TextView
-            android:id="@+id/pollTitle"
+            android:id="@+id/pollLabel"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_marginTop="5dp"
-            android:layout_marginEnd="4dp"
-            android:layout_marginBottom="5dp"
-            android:textAppearance="?attr/textAppearanceTitleMedium"
-            app:layout_constraintBottom_toTopOf="@id/pollChoices"
-            app:layout_constraintEnd_toStartOf="@id/pollClose"
+            android:layout_marginStart="12dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginEnd="8dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/poll_label"
+            android:textColor="#ADADB8"
+            android:textSize="12sp"
+            app:layout_constraintEnd_toStartOf="@id/pollButton"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            tools:text="@string/poll_title" />
+            app:layout_constraintTop_toTopOf="parent" />
 
-        <TextView
-            android:id="@+id/pollChoices"
+        <TextSwitcher
+            android:id="@+id/pollTicker"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_marginTop="5dp"
-            android:layout_marginEnd="4dp"
-            android:layout_marginBottom="5dp"
-            android:textAppearance="?attr/textAppearanceTitleMedium"
-            app:layout_constraintBottom_toTopOf="@id/pollStatus"
-            app:layout_constraintEnd_toStartOf="@id/pollClose"
+            android:layout_marginStart="12dp"
+            android:layout_marginTop="2dp"
+            android:layout_marginEnd="8dp"
+            android:layout_marginBottom="10dp"
+            android:inAnimation="@anim/ticker_in"
+            android:outAnimation="@anim/ticker_out"
+            app:layout_constraintBottom_toTopOf="@id/pollProgress"
+            app:layout_constraintEnd_toStartOf="@id/pollButton"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/pollTitle"
-            tools:text="50% (20): title\n50% (20): title" />
+            app:layout_constraintTop_toBottomOf="@id/pollLabel" />
 
-        <TextView
-            android:id="@+id/pollStatus"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_marginTop="5dp"
-            android:layout_marginEnd="4dp"
-            android:layout_marginBottom="5dp"
-            android:textAppearance="?attr/textAppearanceTitleMedium"
-            app:layout_constraintBottom_toBottomOf="parent"
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/pollButton"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="14dp"
+            android:text="@string/poll_vote"
+            android:textColor="@android:color/white"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            app:backgroundTint="#9147FF"
+            app:cornerRadius="4dp"
+            app:layout_constraintBottom_toTopOf="@id/pollProgress"
             app:layout_constraintEnd_toStartOf="@id/pollClose"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/pollChoices"
-            tools:text="@string/remaining_time" />
+            app:layout_constraintTop_toTopOf="parent" />
 
         <ImageView
             android:id="@+id/pollClose"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:layout_margin="4dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginEnd="2dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/close"
+            android:padding="7dp"
             android:src="@drawable/baseline_close_black_36"
+            app:layout_constraintBottom_toTopOf="@id/pollProgress"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toTopOf="parent"
-            app:tint="?attr/colorControlNormal" />
+            app:tint="#ADADB8" />
+
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/pollProgress"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:max="1000"
+            app:indicatorColor="#9147FF"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:trackColor="#1AFFFFFF"
+            app:trackCornerRadius="0dp"
+            app:trackThickness="3dp" />
     </androidx.constraintlayout.widget.ConstraintLayout>
 
+    <!-- Prediction banner like Twitch's: label, a line that flips between the title and the
+         points per outcome, the Predict button and the time left as a bar along the bottom. -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/predictionLayout"
         android:layout_width="match_parent"
@@ -465,7 +504,7 @@
         android:layout_marginTop="4dp"
         android:layout_marginEnd="4dp"
         android:layout_marginBottom="4dp"
-        android:background="?attr/chatStatus"
+        android:background="@drawable/bg_prediction_banner"
         android:visibility="gone"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -473,59 +512,80 @@
         tools:visibility="visible">
 
         <TextView
-            android:id="@+id/predictionTitle"
+            android:id="@+id/predictionLabel"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_marginTop="5dp"
-            android:layout_marginEnd="4dp"
-            android:layout_marginBottom="5dp"
-            android:textAppearance="?attr/textAppearanceTitleMedium"
-            app:layout_constraintBottom_toTopOf="@id/predictionOutcomes"
-            app:layout_constraintEnd_toStartOf="@id/predictionClose"
+            android:layout_marginStart="12dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginEnd="8dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:text="@string/prediction_label"
+            android:textColor="#ADADB8"
+            android:textSize="12sp"
+            app:layout_constraintEnd_toStartOf="@id/predictionButton"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            tools:text="@string/prediction_title" />
+            app:layout_constraintTop_toTopOf="parent" />
 
-        <TextView
-            android:id="@+id/predictionOutcomes"
+        <TextSwitcher
+            android:id="@+id/predictionTicker"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_marginTop="5dp"
-            android:layout_marginEnd="4dp"
-            android:layout_marginBottom="5dp"
-            android:textAppearance="?attr/textAppearanceTitleMedium"
-            app:layout_constraintBottom_toTopOf="@id/predictionStatus"
-            app:layout_constraintEnd_toStartOf="@id/predictionClose"
+            android:layout_marginStart="12dp"
+            android:layout_marginTop="2dp"
+            android:layout_marginEnd="8dp"
+            android:layout_marginBottom="10dp"
+            android:inAnimation="@anim/ticker_in"
+            android:outAnimation="@anim/ticker_out"
+            app:layout_constraintBottom_toTopOf="@id/predictionProgress"
+            app:layout_constraintEnd_toStartOf="@id/predictionButton"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/predictionTitle"
-            tools:text="50% (20💎, 20👥): title\n50% (20💎, 20👥): title" />
+            app:layout_constraintTop_toBottomOf="@id/predictionLabel" />
 
-        <TextView
-            android:id="@+id/predictionStatus"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
-            android:layout_marginTop="5dp"
-            android:layout_marginEnd="4dp"
-            android:layout_marginBottom="5dp"
-            android:textAppearance="?attr/textAppearanceTitleMedium"
-            app:layout_constraintBottom_toBottomOf="parent"
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/predictionButton"
+            android:layout_width="wrap_content"
+            android:layout_height="34dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:paddingHorizontal="14dp"
+            android:text="@string/prediction_button"
+            android:textColor="@android:color/white"
+            android:textSize="13sp"
+            android:textStyle="bold"
+            app:backgroundTint="#9147FF"
+            app:cornerRadius="4dp"
+            app:layout_constraintBottom_toTopOf="@id/predictionProgress"
             app:layout_constraintEnd_toStartOf="@id/predictionClose"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/predictionOutcomes"
-            tools:text="@string/remaining_time" />
+            app:layout_constraintTop_toTopOf="parent" />
 
         <ImageView
             android:id="@+id/predictionClose"
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:layout_margin="4dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_marginEnd="2dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/close"
+            android:padding="7dp"
             android:src="@drawable/baseline_close_black_36"
+            app:layout_constraintBottom_toTopOf="@id/predictionProgress"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toTopOf="parent"
-            app:tint="?attr/colorControlNormal" />
+            app:tint="#ADADB8" />
+
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/predictionProgress"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:max="1000"
+            app:indicatorColor="#9147FF"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:trackColor="#1AFFFFFF"
+            app:trackCornerRadius="0dp"
+            app:trackThickness="3dp" />
     </androidx.constraintlayout.widget.ConstraintLayout>
 
 </com.github.andreyasadchy.xtra.ui.view.PipChatRoot>

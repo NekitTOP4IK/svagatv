@@ -34,6 +34,8 @@ object ChatUtils {
                 userName = prefixes["display-name"]?.replace("\\s", " "),
                 systemMsg = systemMsg ?: messageInfo,
                 msgId = prefixes["msg-id"],
+                noticeParams = if (userNotice) UserNoticeText.params(prefixes) else null,
+                sourceChannelId = prefixes["source-room-id"]?.takeIf { it.isNotBlank() && it != prefixes["room-id"] },
                 timestamp = prefixes["tmi-sent-ts"]?.toLong(),
                 fullMsg = message
             )
@@ -84,6 +86,8 @@ object ChatUtils {
                 bits = prefixes["bits"]?.toIntOrNull(),
                 systemMsg = systemMsg,
                 msgId = prefixes["msg-id"],
+                noticeParams = if (userNotice) UserNoticeText.params(prefixes) else null,
+                sourceChannelId = prefixes["source-room-id"]?.takeIf { it.isNotBlank() && it != prefixes["room-id"] },
                 reward = prefixes["custom-reward-id"]?.let { ChannelPointReward(id = it) }
                     ?: if (prefixes["msg-id"] == "highlighted-message") ChannelPointReward(id = ChannelRewardChatInfo.HIGHLIGHT_ID) else null,
                 noticeColor = prefixes["msg-param-color"],

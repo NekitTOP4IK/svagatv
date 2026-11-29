@@ -1,6 +1,8 @@
 package com.github.andreyasadchy.xtra.repository
 
 import com.github.andreyasadchy.xtra.model.gql.chat.ChannelPointRewardRedemptionResponse
+import com.github.andreyasadchy.xtra.model.gql.chat.MakePredictionResponse
+import com.github.andreyasadchy.xtra.model.gql.chat.VoteInPollResponse
 import com.github.andreyasadchy.xtra.model.ui.ChannelPointRewardOption
 import com.github.andreyasadchy.xtra.util.C
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -42,7 +44,61 @@ class ChannelPointRewardsRepository @Inject constructor(
         require(!headers[C.HEADER_TOKEN].isNullOrBlank())
         require(channelId.isNotBlank() && transactionId.isNotBlank() && reward.available && reward.cost > 0)
         require(!reward.requiresInput || !text.isNullOrBlank())
-        val bytes = redemptionBody(channelId, reward, text, transactionId).toByteArray(Charsets.UTF_8)
+        return postOnce(headers, redemptionBody(channelId, reward, text, transactionId), ChannelPointRewardRedemptionResponse::refused) {
+            json.decodeFromString(ChannelPointRewardRedemptionResponse.serializer(), it)
+        }
+    }
+
+    /** A bet of [points] on [outcomeId] of prediction [eventId]; never retried, like a redemption. */
+    suspend fun predict(headers: Map<String, String>, eventId: String, outcomeId: String, points: Int, transactionId: String): MakePredictionResponse {
+        require(!headers[C.HEADER_TOKEN].isNullOrBlank())
+        require(eventId.isNotBlank() && outcomeId.isNotBlank() && points > 0 && transactionId.isNotBlank())
+        val body = buildJsonObject {
+            put("operationName", "MakePrediction")
+            put("query", "mutation MakePrediction(\$input: MakePredictionInput!) { makePrediction(input: \$input) { error { code } } }")
+            putJsonObject("variables") {
+                putJsonObject("input") {
+                    put("eventID", eventId)
+                    put("outcomeID", outcomeId)
+                    put("points", points)
+                    put("transactionID", transactionId)
+                }
+            }
+        }.toString()
+        return postOnce(headers, body, MakePredictionResponse::refused) {
+            json.decodeFromString(MakePredictionResponse.serializer(), it)
+        }
+    }
+
+    /** A vote for [choiceId] in poll [pollId], free or paid with [channelPoints]; sent once, like a bet. */
+    suspend fun votePoll(headers: Map<String, String>, pollId: String, choiceId: String, userId: String, voteId: String, channelPoints: Int = 0): VoteInPollResponse {
+        require(!headers[C.HEADER_TOKEN].isNullOrBlank())
+        require(pollId.isNotBlank() && choiceId.isNotBlank() && userId.isNotBlank() && voteId.isNotBlank())
+        val body = buildJsonObject {
+            put("operationName", "VoteInPoll")
+            put("query", "mutation VoteInPoll(\$input: VoteInPollInput!) { voteInPoll(input: \$input) { error { code } } }")
+            putJsonObject("variables") {
+                putJsonObject("input") {
+                    put("pollID", pollId)
+                    put("choiceID", choiceId)
+                    put("userID", userId)
+                    put("voteID", voteId)
+                    if (channelPoints > 0) {
+                        putJsonObject("tokens") {
+                            put("bits", 0)
+                            put("channelPoints", channelPoints)
+                        }
+                    }
+                }
+            }
+        }.toString()
+        return postOnce(headers, body, VoteInPollResponse::refused) {
+            json.decodeFromString(VoteInPollResponse.serializer(), it)
+        }
+    }
+
+    private suspend fun <T> postOnce(headers: Map<String, String>, body: String, refused: (String) -> T, decode: (String) -> T): T {
+        val bytes = body.toByteArray(Charsets.UTF_8)
         val request = Request.Builder().url(TwitchEndpoints.GRAPHQL).headers(headers.toHeaders())
             .post(object : RequestBody() {
                 override fun contentType() = "application/json; charset=utf-8".toMediaType()
@@ -62,9 +118,9 @@ class ChannelPointRewardsRepository @Inject constructor(
                         val result = response.use {
                             when {
                                 // The gateway answers these before running the mutation, so no points were spent.
-                                it.code in REFUSED_BEFORE_RUN -> ChannelPointRewardRedemptionResponse.refused("HTTP_${it.code}")
+                                it.code in REFUSED_BEFORE_RUN -> refused("HTTP_${it.code}")
                                 !it.isSuccessful -> throw IOException("Reward response unavailable")
-                                else -> json.decodeFromString(ChannelPointRewardRedemptionResponse.serializer(), it.body.string())
+                                else -> decode(it.body.string())
                             }
                         }
                         if (continuation.isActive) continuation.resume(result)

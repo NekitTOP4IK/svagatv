@@ -1424,6 +1424,19 @@ class GraphQLRepository @Inject constructor(
         json.decodeFromString(sendPersistedQuery(networkLibrary, headers, body, okHttpClient.withoutRewardLogging()))
     }
 
+    /**
+     * The channel's open or locked prediction. PubSub only reports changes, so a chat joined
+     * while a prediction waits for its result would not know about it otherwise.
+     */
+    suspend fun loadChannelPrediction(networkLibrary: String?, headers: Map<String, String>, channelLogin: String): String = withContext(Dispatchers.IO) {
+        val body = buildJsonObject {
+            put("operationName", "ChannelPrediction")
+            put("query", CHANNEL_PREDICTION_QUERY)
+            putJsonObject("variables") { put("login", channelLogin) }
+        }.toString()
+        sendPersistedQuery(networkLibrary, headers, body)
+    }
+
     suspend fun loadClaimPoints(networkLibrary: String?, headers: Map<String, String>, channelId: String?, claimId: String?): ErrorResponse = withContext(Dispatchers.IO) {
         val body = buildJsonObject {
             putJsonObject("extensions") {
@@ -1796,3 +1809,10 @@ class GraphQLRepository @Inject constructor(
         json.decodeFromString<ErrorResponse>(sendPersistedQuery(networkLibrary, headers, body))
     }
 }
+
+private const val PREDICTION_FIELDS = "id title status createdAt predictionWindowSeconds winningOutcome { id } outcomes { id title totalPoints totalUsers }"
+
+/** Open predictions first; a locked one is waiting for its result. */
+internal const val CHANNEL_PREDICTION_QUERY =
+    "query ChannelPrediction(\$login: String!) { channel(name: \$login) { " +
+        "activePredictionEvents { $PREDICTION_FIELDS } lockedPredictionEvents { $PREDICTION_FIELDS } } }"

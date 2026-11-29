@@ -290,18 +290,25 @@ class MessageClickedDialog : BottomSheetDialogFragment(), IntegrityDialog.Callba
         }
     }
 
+    /** Like the browser extension: "CHANNEL / SWAGOMETER", the score big, social rating after it. */
     private fun renderSocialRating(rating: SvagaSocialRating) {
         with(binding) {
             svagaRatingRow.visibility = View.VISIBLE
-            val sign = if (rating.swagScore > 0) "+${rating.swagScore}" else rating.swagScore.toString()
-            svagaRatingText.text = getString(R.string.svaga_swagometer_format, sign, rating.socialScore)
-            svagaRatingText.setTextColor(
-                when {
-                    rating.swagScore > 0 -> Color.parseColor("#68D391")
-                    rating.swagScore < 0 -> Color.parseColor("#FC8181")
-                    else -> Color.parseColor("#CBD5E0")
-                }
-            )
+            val color = when {
+                rating.swagScore > 0 -> Color.parseColor("#68D391")
+                rating.swagScore < 0 -> Color.parseColor("#FC8181")
+                else -> Color.parseColor("#CBD5E0")
+            }
+            fun signed(value: Int) = if (value > 0) "+$value" else value.toString()
+            svagaRatingRow.background = com.github.andreyasadchy.xtra.ui.view.ChatAccentBarDrawable(color)
+            svagaRatingCaption.text = getString(R.string.svaga_rating_caption, rating.channelLogin)
+            val score = signed(rating.swagScore)
+            svagaRatingText.text = android.text.SpannableStringBuilder(score).apply {
+                val start = length
+                append("  (").append(signed(rating.socialScore)).append(")")
+                setSpan(android.text.style.RelativeSizeSpan(0.6f), start, length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            }
+            svagaRatingText.setTextColor(color)
         }
     }
 
@@ -329,15 +336,16 @@ class MessageClickedDialog : BottomSheetDialogFragment(), IntegrityDialog.Callba
                     )
                 )
             } else {
-                val cooldownSuffix = res.nextVoteAtMs?.let { nextMs ->
-                    val diffSec = ((nextMs - System.currentTimeMillis()) / 1000L).coerceAtLeast(1L)
-                    " (${DateUtils.formatElapsedTime(diffSec)})"
-                }.orEmpty()
-                Toast.makeText(
-                    requireContext(),
-                    (res.error ?: "Ошибка голосования") + cooldownSuffix,
-                    Toast.LENGTH_SHORT,
-                ).show()
+                val wait = res.nextVoteAtMs?.let { nextMs ->
+                    DateUtils.formatElapsedTime(((nextMs - System.currentTimeMillis()) / 1000L).coerceAtLeast(1L))
+                }
+                // The server answers in English ("vote cooldown is active for this target").
+                val message = when {
+                    wait != null -> getString(R.string.svaga_vote_cooldown, wait)
+                    res.error?.contains("cooldown", ignoreCase = true) == true -> getString(R.string.svaga_vote_cooldown_plain)
+                    else -> getString(R.string.svaga_vote_failed) + (res.error?.let { ": $it" } ?: "")
+                }
+                Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -402,10 +410,12 @@ class MessageClickedDialog : BottomSheetDialogFragment(), IntegrityDialog.Callba
             val clipboard = getSystemService(requireContext(), ClipboardManager::class.java)
             copyClip.setOnClickListener {
                 clipboard?.setPrimaryClip(ClipData.newPlainText("label", chatMessage.message))
+                (parentFragment as? ChatFragment)?.showNotice(getString(R.string.chat_message_copied))
                 dismiss()
             }
             copyFullMsg.setOnClickListener {
                 clipboard?.setPrimaryClip(ClipData.newPlainText("label", chatMessage.fullMsg))
+                (parentFragment as? ChatFragment)?.showNotice(getString(R.string.chat_message_copied))
                 dismiss()
             }
             if (requireContext().prefs().getBoolean(C.CHAT_TRANSLATE, false) && (chatMessage.message != null || chatMessage.systemMsg != null) && Build.SUPPORTED_64_BIT_ABIS.firstOrNull() == "arm64-v8a") {

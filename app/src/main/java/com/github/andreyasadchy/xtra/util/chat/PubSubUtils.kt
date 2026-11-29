@@ -99,6 +99,7 @@ object PubSubUtils {
                         Poll.PollChoice(
                             title = title,
                             totalVotes = choice?.optJSONObject("votes")?.let { votes -> if (!votes.isNull("total")) votes.optInt("total") else null },
+                            id = if (choice?.isNull("choice_id") == false) choice.optString("choice_id").takeIf { it.isNotBlank() } else null,
                         )
                     )
                 }
@@ -112,6 +113,12 @@ object PubSubUtils {
                 choices = choicesList,
                 totalVotes = poll.optJSONObject("votes")?.let { votes -> if (!votes.isNull("total")) votes.optInt("total") else null },
                 remainingMilliseconds = if (!poll.isNull("remaining_duration_milliseconds")) poll.optInt("remaining_duration_milliseconds") else null,
+                durationSeconds = if (poll.has("duration_seconds") && !poll.isNull("duration_seconds")) poll.optInt("duration_seconds") else null,
+                pointsVoteCost = poll.optJSONObject("settings")?.let { settings ->
+                    (settings.optJSONObject("channel_points_votes") ?: settings.optJSONObject("community_points_votes"))
+                        ?.takeIf { it.optBoolean("is_enabled") }?.optInt("cost")?.takeIf { it > 0 }
+                },
+                multiChoice = poll.optJSONObject("settings")?.optJSONObject("multi_choice")?.optBoolean("is_enabled") == true,
             )
         } else null
     }

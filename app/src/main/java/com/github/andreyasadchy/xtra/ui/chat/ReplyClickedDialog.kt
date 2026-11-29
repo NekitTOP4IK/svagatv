@@ -1,5 +1,6 @@
 package com.github.andreyasadchy.xtra.ui.chat
 
+import com.github.andreyasadchy.xtra.R
 import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -147,10 +148,12 @@ class ReplyClickedDialog : BottomSheetDialogFragment() {
             val clipboard = getSystemService(requireContext(), ClipboardManager::class.java)
             copyClip.setOnClickListener {
                 clipboard?.setPrimaryClip(ClipData.newPlainText("label", chatMessage.message))
+                (parentFragment as? ChatFragment)?.showNotice(getString(R.string.chat_message_copied))
                 dismiss()
             }
             copyFullMsg.setOnClickListener {
                 clipboard?.setPrimaryClip(ClipData.newPlainText("label", chatMessage.fullMsg))
+                (parentFragment as? ChatFragment)?.showNotice(getString(R.string.chat_message_copied))
                 dismiss()
             }
             if (requireContext().prefs().getBoolean(C.CHAT_TRANSLATE, false) && (chatMessage.message != null || chatMessage.systemMsg != null) && Build.SUPPORTED_64_BIT_ABIS.firstOrNull() == "arm64-v8a") {

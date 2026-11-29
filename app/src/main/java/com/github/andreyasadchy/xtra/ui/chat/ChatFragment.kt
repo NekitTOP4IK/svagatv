@@ -9,6 +9,7 @@ import android.util.TypedValue
 import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
@@ -92,6 +93,10 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
     private var pipMode = false
 
     private var isChatTouched = false
+    /** A finger resting on the chat (not scrolling): new lines must not move what it is on. */
+    private var fingerResting = false
+    /** Lines that came in while auto-scroll was paused, for the new-messages button. */
+    private var unseenMessages = 0
     private var showChatStatus = false
     /** One instance, so showing the banner again restarts its timeout instead of adding another. */
     private val hideChatStatus = Runnable { _binding?.chatStatus?.visibility = View.GONE }
@@ -128,6 +133,155 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
     }
 
     /** Shows the time left until [endsAt] in [view] as each second passes, until it reaches zero. */
+    /** Which line of the prediction banner shows; kept across updates so new totals do not restart it. */
+    private var predictionTickerLine = 0
+
+    /**
+     * Twitch's banner: the label says the state, one line flips every few seconds between the
+     * title and the points on each outcome (blue and pink), and a bar shows the time left.
+     * Runs until the card changes (collectLatest cancels it).
+     */
+    private suspend fun renderPredictionBanner(prediction: com.github.andreyasadchy.xtra.model.chat.Prediction) {
+        val binding = _binding ?: return
+        val outcomes = prediction.outcomes.orEmpty()
+        val number = NumberFormat.getIntegerInstance()
+        binding.predictionLabel.text = when (prediction.status) {
+            "ACTIVE" -> getString(R.string.prediction_label)
+            "RESOLVED", "RESOLVE_PENDING" -> outcomes.find { it.id == prediction.winningOutcomeId }?.title
+                ?.let { getString(R.string.prediction_winner, it) } ?: getString(R.string.prediction_closed)
+            "LOCKED" -> getString(R.string.prediction_closed)
+            else -> getString(R.string.prediction_canceled)
+        }
+        // Points with the channel's own points icon before each number, as on Twitch.
+        val iconSize = (binding.predictionLabel.textSize * 1.25f).toInt()
+        val icon = PredictionSheet.loadPointsIcon(requireContext(), viewModel.pointsPill.value?.iconUrl)
+        fun pointsIcon(tint: Int) = (icon?.constantState?.newDrawable(resources)?.mutate()
+            ?: androidx.core.content.ContextCompat.getDrawable(requireContext(), R.drawable.ic_channel_point_rewards)?.mutate()?.apply { setTint(tint) })
+            ?.apply { setBounds(0, 0, iconSize, iconSize) }
+        fun amount(value: Long, color: Int) = android.text.SpannableStringBuilder().apply {
+            pointsIcon(color)?.let {
+                append("\u00A0")
+                setSpan(com.github.andreyasadchy.xtra.ui.view.CenteredImageSpan(it), 0, 1, 0)
+                append(" ")
+            }
+            val start = length
+            append(number.format(value))
+            setSpan(android.text.style.ForegroundColorSpan(color), start, length, 0)
+        }
+        val points: CharSequence = if (outcomes.size == 2) {
+            val separator = getString(R.string.prediction_points_pair, "\u0000", "\u0001")
+            android.text.SpannableStringBuilder(separator).apply {
+                val b = indexOf("\u0001")
+                replace(b, b + 1, amount(outcomes[1].totalPoints?.toLong() ?: 0L, PredictionSheet.outcomeColor(1, 2)))
+                val a = indexOf("\u0000")
+                replace(a, a + 1, amount(outcomes[0].totalPoints?.toLong() ?: 0L, PredictionSheet.outcomeColor(0, 2)))
+            }
+        } else {
+            android.text.SpannableStringBuilder(getString(R.string.prediction_total)).append(": ")
+                .append(amount(outcomes.sumOf { it.totalPoints?.toLong() ?: 0L }, android.graphics.Color.WHITE))
+        }
+        val lines = listOf<CharSequence>(prediction.title.orEmpty(), points)
+        val window = prediction.predictionWindowSeconds?.takeIf { it > 0 }?.let { it * 1000L }
+        val endsAt = prediction.createdAt?.let { created -> window?.let { created + it } }
+        binding.predictionProgress.isVisible = prediction.status == "ACTIVE" && endsAt != null
+        val current = (binding.predictionTicker.currentView as? TextView)?.text
+        if (current.isNullOrEmpty()) binding.predictionTicker.setCurrentText(lines[predictionTickerLine % lines.size])
+        else if (current.toString() != lines[predictionTickerLine % lines.size].toString()) binding.predictionTicker.setCurrentText(lines[predictionTickerLine % lines.size])
+        var sinceFlip = 0L
+        while (true) {
+            if (endsAt != null && window != null && prediction.status == "ACTIVE") {
+                val left = (endsAt - System.currentTimeMillis()).coerceIn(0L, window)
+                binding.predictionProgress.setProgressCompat((left * 1000 / window).toInt(), true)
+            }
+            delay(PREDICTION_TICK_MS)
+            sinceFlip += PREDICTION_TICK_MS
+            if (sinceFlip >= PREDICTION_FLIP_MS) {
+                sinceFlip = 0
+                predictionTickerLine = (predictionTickerLine + 1) % lines.size
+                binding.predictionTicker.setText(lines[predictionTickerLine])
+            }
+        }
+    }
+
+    /** One line of a poll or prediction banner: white, bold, one line. */
+    private fun bannerLine() = TextView(requireContext()).apply {
+        setTextColor(android.graphics.Color.WHITE)
+        setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16f)
+        setTypeface(typeface, android.graphics.Typeface.BOLD)
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.END
+    }
+
+    private var pollTickerLine = 0
+
+    /** The poll banner, like the prediction one: title and the leading choice in turn, time left as a bar. */
+    private suspend fun renderPollBanner(card: ChatCard<com.github.andreyasadchy.xtra.model.chat.Poll>) {
+        val binding = _binding ?: return
+        val poll = card.item
+        val open = poll.status == "ACTIVE"
+        binding.pollLabel.text = getString(if (open) R.string.poll_label else R.string.poll_ended)
+        binding.pollButton.setText(if (open && poll.id?.let { viewModel.pollVotes.value[it] } == null) R.string.poll_vote else R.string.poll_results)
+        val total = max(poll.totalVotes ?: 0, 1)
+        val leader = poll.choices?.maxByOrNull { it.totalVotes ?: 0 }?.takeIf { (it.totalVotes ?: 0) > 0 }
+        val lines = listOfNotNull<CharSequence>(
+            poll.title.orEmpty(),
+            leader?.let { getString(R.string.poll_leading, it.title.orEmpty(), ((it.totalVotes ?: 0) * 100.0 / total).roundToInt()) },
+        )
+        val window = poll.durationSeconds?.takeIf { it > 0 }?.let { it * 1000L }
+        binding.pollProgress.isVisible = open && card.endsAt != null && window != null
+        binding.pollTicker.setCurrentText(lines[pollTickerLine % lines.size])
+        var sinceFlip = 0L
+        while (true) {
+            if (open && card.endsAt != null && window != null) {
+                val left = (card.endsAt - SystemClock.elapsedRealtime()).coerceIn(0L, window)
+                binding.pollProgress.setProgressCompat((left * 1000 / window).toInt(), true)
+            }
+            delay(PREDICTION_TICK_MS)
+            sinceFlip += PREDICTION_TICK_MS
+            if (sinceFlip >= PREDICTION_FLIP_MS && lines.size > 1) {
+                sinceFlip = 0
+                pollTickerLine = (pollTickerLine + 1) % lines.size
+                binding.pollTicker.setText(lines[pollTickerLine])
+            }
+        }
+    }
+
+    /** The poll sheet: choices and a vote. */
+    fun openPoll() {
+        if (!isAdded) return
+        val channelId = requireArguments().getString(KEY_CHANNEL_ID)
+        val channelLogin = requireArguments().getString(KEY_CHANNEL_LOGIN)
+        if (channelId.isNullOrBlank() || channelLogin.isNullOrBlank() || viewModel.currentPoll.value == null) return
+        if (!childFragmentManager.isStateSaved && childFragmentManager.findFragmentByTag(PollSheet.TAG) == null) {
+            PollSheet.newInstance(channelId, channelLogin).show(childFragmentManager, PollSheet.TAG)
+        }
+    }
+
+    /** The prediction sheet: outcomes and a bet. Also opened from the rewards sheet. */
+    fun openPrediction() {
+        if (!isAdded) return
+        val channelId = requireArguments().getString(KEY_CHANNEL_ID)
+        val channelLogin = requireArguments().getString(KEY_CHANNEL_LOGIN)
+        if (channelId.isNullOrBlank() || channelLogin.isNullOrBlank() || viewModel.currentPrediction.value == null) return
+        if (!childFragmentManager.isStateSaved && childFragmentManager.findFragmentByTag(PredictionSheet.TAG) == null) {
+            PredictionSheet.newInstance(channelId, channelLogin).show(childFragmentManager, PredictionSheet.TAG)
+        }
+    }
+
+    /** The current prediction, for the rewards sheet. */
+    fun currentPrediction() = if (isAdded) viewModel.currentPrediction else null
+
+    /** The current poll, its voting deadline and the channel's points icon, for the rewards sheet. */
+    fun currentPoll() = if (isAdded) viewModel.currentPoll else null
+
+    fun pollEndsAt(): Long? = if (isAdded) viewModel.poll.card.value?.takeIf { it.item.id == viewModel.currentPoll.value?.id }?.endsAt else null
+
+    fun pointsIconUrl(): String? = if (isAdded) viewModel.pointsPill.value?.iconUrl else null
+
+    fun refreshPoints() {
+        if (isAdded) viewModel.refreshPoints()
+    }
+
     private suspend fun showTimeLeft(view: TextView, endsAt: Long) {
         while (true) {
             val now = SystemClock.elapsedRealtime()
@@ -139,6 +293,11 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         applyPipChrome()
+        viewLifecycleOwner.lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.notices.collect { showNotice(it) }
+            }
+        }
         viewLifecycleOwner.lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.integrity.collectLatest {
@@ -267,13 +426,32 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
                                     val percentage = (100f * offset / (range - extent).toFloat())
                                     btnDown.isVisible = percentage < 100f
                                 }
+                                if (btnDown.isGone) setUnseen(0)
                                 if (showChatStatus && chatStatus.isGone) {
                                     showChatStatusBriefly()
                                 }
                             }
                         })
                     }
+                    // Holding a line freezes the chat so a long press lands on it (after Frosty).
+                    recyclerView.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
+                        private var downY = 0f
+                        private val slop = android.view.ViewConfiguration.get(requireContext()).scaledTouchSlop
+                        override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
+                            when (e.actionMasked) {
+                                MotionEvent.ACTION_DOWN -> { downY = e.y; fingerResting = true }
+                                MotionEvent.ACTION_MOVE -> if (kotlin.math.abs(e.y - downY) > slop) fingerResting = false
+                                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                                    val wasResting = fingerResting
+                                    fingerResting = false
+                                    if (wasResting && btnDown.isGone) rv.post { scrollToNewest() }
+                                }
+                            }
+                            return false
+                        }
+                    })
                     btnDown.setOnClickListener {
+                        setUnseen(0)
                         view.post {
                             val lastIndex = synchronized(viewModel.chatMessages) {
                                 viewModel.chatMessages.lastIndex
@@ -556,72 +734,26 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
                         }
                     }
                     pollClose.setOnClickListener { viewModel.poll.close() }
+                    pollButton.setOnClickListener { openPoll() }
+                    pollLayout.setOnClickListener { openPoll() }
+                    pollTicker.setFactory { bannerLine() }
                     viewLifecycleOwner.lifecycleScope.launch {
                         repeatOnLifecycle(Lifecycle.State.STARTED) {
                             viewModel.poll.card.collectLatest { card ->
                                 pollLayout.isVisible = card != null
-                                if (card != null) {
-                                    val poll = card.item
-                                    pollTitle.text = getString(R.string.poll_title, poll.title)
-                                    // Only a finished poll marks its winners.
-                                    val winningTotal = if (poll.status != "ACTIVE") poll.choices?.maxOfOrNull { it.totalVotes ?: 0 } ?: 0 else null
-                                    pollChoices.text = poll.choices?.joinToString("\n") {
-                                        getString(
-                                            if (winningTotal != null && winningTotal == it.totalVotes) {
-                                                R.string.poll_choice_winner
-                                            } else {
-                                                R.string.poll_choice
-                                            },
-                                            (((it.totalVotes ?: 0).toLong() * 100.0) / max((poll.totalVotes ?: 0), 1)).roundToInt(),
-                                            it.totalVotes?.let { NumberFormat.getInstance().format(it) },
-                                            it.title
-                                        )
-                                    }
-                                    pollStatus.isVisible = card.endsAt != null
-                                    card.endsAt?.let { showTimeLeft(pollStatus, it) }
-                                }
+                                if (card != null) renderPollBanner(card)
                             }
                         }
                     }
                     predictionClose.setOnClickListener { viewModel.prediction.close() }
+                    predictionButton.setOnClickListener { openPrediction() }
+                    predictionLayout.setOnClickListener { openPrediction() }
+                    predictionTicker.setFactory { bannerLine() }
                     viewLifecycleOwner.lifecycleScope.launch {
                         repeatOnLifecycle(Lifecycle.State.STARTED) {
                             viewModel.prediction.card.collectLatest { card ->
                                 predictionLayout.isVisible = card != null
-                                if (card != null) {
-                                    val prediction = card.item
-                                    predictionTitle.text = getString(R.string.prediction_title, prediction.title)
-                                    val resolved = prediction.status == "RESOLVED" || prediction.status == "RESOLVE_PENDING"
-                                    val totalPoints = prediction.outcomes?.sumOf { it.totalPoints?.toLong() ?: 0 } ?: 0
-                                    predictionOutcomes.text = prediction.outcomes?.joinToString("\n") {
-                                        getString(
-                                            if (resolved && prediction.winningOutcomeId != null && prediction.winningOutcomeId == it.id) {
-                                                R.string.prediction_outcome_winner
-                                            } else {
-                                                R.string.prediction_outcome
-                                            },
-                                            (((it.totalPoints ?: 0).toLong() * 100.0) / max(totalPoints, 1)).roundToInt(),
-                                            it.totalPoints?.let { NumberFormat.getInstance().format(it) },
-                                            it.totalUsers?.let { NumberFormat.getInstance().format(it) },
-                                            it.title
-                                        )
-                                    }
-                                    when {
-                                        prediction.status == "ACTIVE" -> {
-                                            predictionStatus.isVisible = card.endsAt != null
-                                            card.endsAt?.let { showTimeLeft(predictionStatus, it) }
-                                        }
-                                        prediction.status == "LOCKED" -> {
-                                            predictionStatus.visibility = View.VISIBLE
-                                            predictionStatus.text = getString(R.string.prediction_locked)
-                                        }
-                                        resolved -> predictionStatus.visibility = View.GONE
-                                        else -> {
-                                            predictionStatus.visibility = View.VISIBLE
-                                            predictionStatus.text = getString(R.string.prediction_refunded)
-                                        }
-                                    }
-                                }
+                                if (card != null) renderPredictionBanner(card.item)
                             }
                         }
                     }
@@ -755,6 +887,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
         val messageDialog = messageDialog
         val replyDialog = replyDialog
         var added = false
+        var appended = 0
         changes.forEach { change ->
             when (change) {
                 is ChatMessageStore.Change.Appended -> {
@@ -762,6 +895,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
                         adapter.notifyItemRangeRemoved(0, change.removedFromHead)
                     }
                     adapter.notifyItemRangeInserted(change.insertedAt, change.messages.size)
+                    appended += change.messages.size
                     change.messages.forEach { message ->
                         messageDialog?.newMessage(message)
                         replyDialog?.newMessage(message)
@@ -777,9 +911,30 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
                 is ChatMessageStore.Change.Cleared -> adapter.notifyItemRangeRemoved(0, change.count)
             }
         }
-        if (added && (pipMode || (!isChatTouched && binding.btnDown.isGone)) && adapter.itemCount > 0) {
+        if (added && (pipMode || (!isChatTouched && !fingerResting && binding.btnDown.isGone)) && adapter.itemCount > 0) {
             binding.recyclerView.scrollToPosition(adapter.itemCount - 1)
+        } else if (appended > 0 && !pipMode && binding.btnDown.isVisible) {
+            setUnseen(unseenMessages + appended)
         }
+    }
+
+    private fun scrollToNewest() {
+        val count = adapter?.itemCount ?: return
+        if (count > 0) _binding?.recyclerView?.scrollToPosition(count - 1)
+    }
+
+    /** "12 new messages" on the jump-down button, or its plain label when none. */
+    private fun setUnseen(count: Int) {
+        unseenMessages = count
+        val button = _binding?.btnDown ?: return
+        button.text = if (count > 0) {
+            resources.getQuantityString(R.plurals.chat_new_messages, count, java.text.NumberFormat.getIntegerInstance().format(count))
+        } else getString(R.string.scroll_down)
+    }
+
+    /** A short notice at the top of the chat (after Frosty's chat notification). */
+    fun showNotice(text: CharSequence) {
+        _binding?.chatToast?.show(text)
     }
 
     override fun onResume() {
@@ -1444,6 +1599,8 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
     companion object {
         private const val KEY_IS_LIVE = "isLive"
         private const val KEY_CHANNEL_ID = "channel_id"
+        private const val PREDICTION_TICK_MS = 250L
+        private const val PREDICTION_FLIP_MS = 4_000L
         private const val KEY_CHANNEL_LOGIN = "channel_login"
         private const val KEY_CHANNEL_NAME = "channel_name"
         private const val KEY_STREAM_ID = "streamId"

@@ -28,8 +28,10 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.github.andreyasadchy.xtra.R
 import com.github.andreyasadchy.xtra.databinding.DialogChannelPointRewardsBinding
+import com.github.andreyasadchy.xtra.model.gql.chat.ChannelPointRewardRedemptionResponse
 import com.github.andreyasadchy.xtra.model.ui.ChannelPointRewardCatalog
 import com.github.andreyasadchy.xtra.model.ui.ChannelPointRewardOption
+import com.github.andreyasadchy.xtra.ui.common.IntegrityDialog
 import com.github.andreyasadchy.xtra.ui.login.LoginActivity
 import com.github.andreyasadchy.xtra.ui.main.MainActivity
 import com.github.andreyasadchy.xtra.ui.svaga.SvagaHubUi
@@ -51,7 +53,7 @@ import javax.inject.Inject
  * [ChannelPointRewardsViewModel] (adapted from thiscallnet/Xtra fbffe56) and is unchanged.
  */
 @AndroidEntryPoint
-class ChannelPointsDialog : BottomSheetDialogFragment() {
+class ChannelPointsDialog : BottomSheetDialogFragment(), IntegrityDialog.CallbackListener {
     @Inject lateinit var sessions: ChannelPointRewardsSessionProvider
     @Inject lateinit var fontManager: SvagaFontManager
     private val viewModel: ChannelPointRewardsViewModel by viewModels({ requireParentFragment() })
@@ -60,6 +62,11 @@ class ChannelPointsDialog : BottomSheetDialogFragment() {
     private var renderedBlockedIds: Set<String> = emptySet()
     private var renderedBusy: Boolean? = null
     private var hasSelf = false
+    private var prediction: com.github.andreyasadchy.xtra.model.chat.Prediction? = null
+    private var poll: com.github.andreyasadchy.xtra.model.chat.Poll? = null
+    private var eventPointsIcon: android.graphics.drawable.Drawable? = null
+    /** The refusal the integrity check was already started for, so it opens once per refusal. */
+    private var integrityShownFor: ChannelPointRewardsState? = null
 
     private val backWhileConfirming = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
@@ -95,6 +102,34 @@ class ChannelPointsDialog : BottomSheetDialogFragment() {
                 viewModel.state.collect { render(it) }
             }
         }
+        val chat = parentFragment as? ChatFragment
+        chat?.currentPrediction()?.let { flow ->
+            viewLifecycleOwner.lifecycleScope.launch {
+                viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    flow.collect { prediction = it; renderPrediction() }
+                }
+            }
+        }
+        chat?.currentPoll()?.let { flow ->
+            viewLifecycleOwner.lifecycleScope.launch {
+                viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                    flow.collect { poll = it; renderPrediction() }
+                }
+            }
+        }
+        viewLifecycleOwner.lifecycleScope.launch {
+            eventPointsIcon = PredictionSheet.loadPointsIcon(requireContext(), chat?.pointsIconUrl())
+            renderPrediction()
+        }
+        // The countdowns of an open prediction or poll.
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    kotlinx.coroutines.delay(1000)
+                    if (prediction?.status == "ACTIVE" || poll?.status == "ACTIVE") renderPrediction()
+                }
+            }
+        }
     }
 
     override fun onStart() {
@@ -112,12 +147,13 @@ class ChannelPointsDialog : BottomSheetDialogFragment() {
         if (self == null) return
         val profile = self.svagaProfile
         val twitchColor = self.color?.let { runCatching { it.toColorInt() }.getOrNull() }
-        binding.selfName.text = if (profile?.nameCss != null || profile?.paint != null || profile?.nameColor != null) {
+        val selfName = if (profile?.nameCss != null || profile?.paint != null || profile?.nameColor != null) {
             SvagaNamePreview.render(self.displayName, profile.nameCss, profile.fontPresetId?.toIntOrNull(), fontManager,
                 fallbackColor = profile.nameColor ?: twitchColor ?: SvagaNamePreview.NEUTRAL_COLOR)
         } else {
             SvagaNamePreview.render(self.displayName, null, null, fontManager, fallbackColor = twitchColor ?: SvagaNamePreview.NEUTRAL_COLOR)
         }
+        SvagaNamePreview.bind(binding.selfName, selfName)
         binding.selfBadges.removeAllViews()
         val urls = self.twitchBadges.mapNotNull { it.url } + profile?.badges.orEmpty().map { it.url }
         urls.forEach { url ->
@@ -125,8 +161,6 @@ class ChannelPointsDialog : BottomSheetDialogFragment() {
             SvagaHubUi.loadImage(image, url)
             binding.selfBadges.addView(image, LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(4) })
         }
-        binding.selfNote.isVisible = !self.knowsChatState
-        binding.selfNote.setText(R.string.channel_rewards_you_pending)
     }
 
     private fun session() = sessions.current(requireArguments().getString(CHANNEL_ID), requireArguments().getString(CHANNEL_LOGIN))
@@ -161,6 +195,7 @@ class ChannelPointsDialog : BottomSheetDialogFragment() {
         // "You on this channel" belongs to the reward list, not to a chosen reward.
         binding.selfCard.isVisible = hasSelf && reward == null
         binding.rewardsScroll.isVisible = reward == null
+        renderPrediction()
         if (reward != null) {
             binding.detailsCard.setCardBackgroundColor(tileColor(reward))
             SvagaHubUi.loadImage(binding.detailsImage, reward.imageUrl)
@@ -199,7 +234,7 @@ class ChannelPointsDialog : BottomSheetDialogFragment() {
             RewardNotice.INPUT_REQUIRED -> null
             RewardNotice.INSUFFICIENT -> R.string.channel_rewards_insufficient
             RewardNotice.CHANGED -> R.string.channel_rewards_changed
-            RewardNotice.REJECTED -> R.string.channel_rewards_rejected
+            RewardNotice.REJECTED -> if (needsIntegrity(state)) R.string.channel_rewards_integrity else R.string.channel_rewards_rejected
             RewardNotice.UNKNOWN -> R.string.channel_rewards_unknown
             RewardNotice.SUCCESS -> R.string.channel_rewards_success
             null -> when {
@@ -226,8 +261,17 @@ class ChannelPointsDialog : BottomSheetDialogFragment() {
         binding.statusCard.setCardBackgroundColor(bg)
         binding.status.setTextColor(fg)
         val loginAction = state.notice == RewardNotice.LOGIN && activity is MainActivity
-        binding.statusAction.isVisible = loginAction || state.notice == RewardNotice.LOAD_FAILED
+        val integrityAction = needsIntegrity(state)
+        binding.statusAction.isVisible = loginAction || integrityAction || state.notice == RewardNotice.LOAD_FAILED
+        if (integrityAction && integrityShownFor !== state) {
+            integrityShownFor = state
+            startIntegrityCheck()
+        }
         when {
+            integrityAction -> {
+                binding.statusAction.setText(R.string.channel_rewards_integrity_action)
+                binding.statusAction.setOnClickListener { startIntegrityCheck() }
+            }
             loginAction -> {
                 binding.statusAction.setText(R.string.channel_rewards_login_action)
                 binding.statusAction.setOnClickListener {
@@ -241,6 +285,135 @@ class ChannelPointsDialog : BottomSheetDialogFragment() {
                 binding.statusAction.setOnClickListener { viewModel.refresh(session()) }
             }
         }
+    }
+
+    /**
+     * Twitch lists the channel's prediction and poll above the rewards. Each is a row in its
+     * colour (blue prediction, purple poll): icon, title, state or time left, and the total.
+     */
+    private fun renderPrediction() {
+        val binding = binding ?: return
+        val container = binding.eventCards
+        container.removeAllViews()
+        val chat = parentFragment as? ChatFragment
+        val number = NumberFormat.getIntegerInstance()
+        if (viewModel.state.value.selected == null) {
+            prediction?.let { current ->
+                val status = when (current.status) {
+                    // Open: just the time left, as Twitch shows it.
+                    "ACTIVE" -> current.createdAt?.let { created -> current.predictionWindowSeconds?.let { created + it * 1000L } }
+                        ?.let { android.text.format.DateUtils.formatElapsedTime(((it - System.currentTimeMillis()) / 1000).coerceAtLeast(0)) }
+                        ?: getString(R.string.prediction_open)
+                    "RESOLVED", "RESOLVE_PENDING" -> current.outcomes?.find { it.id == current.winningOutcomeId }?.title
+                        ?.let { getString(R.string.prediction_winner, it) } ?: getString(R.string.prediction_closed)
+                    "LOCKED" -> getString(R.string.prediction_closed)
+                    else -> getString(R.string.prediction_canceled)
+                }
+                val total = number.format(current.outcomes.orEmpty().sumOf { it.totalPoints?.toLong() ?: 0L })
+                container.addView(eventRow(PREDICTION_BLUE, R.drawable.ic_prediction, current.title, status, withIcon(total), getString(R.string.prediction_total)) { chat?.openPrediction() })
+            }
+            poll?.let { current ->
+                val status = if (current.status == "ACTIVE") {
+                    chat?.pollEndsAt()?.let { android.text.format.DateUtils.formatElapsedTime(((it - android.os.SystemClock.elapsedRealtime()) / 1000).coerceAtLeast(0)) }
+                        ?: getString(R.string.poll_label)
+                } else getString(R.string.poll_ended)
+                container.addView(eventRow(POLL_PURPLE, R.drawable.ic_poll, current.title, status, number.format(current.totalVotes ?: 0), getString(R.string.poll_total_votes)) { chat?.openPoll() })
+            }
+        }
+        container.isVisible = container.childCount > 0
+    }
+
+    private fun withIcon(value: String): CharSequence {
+        val icon = eventPointsIcon?.constantState?.newDrawable(resources)?.mutate()
+            ?: androidx.core.content.ContextCompat.getDrawable(requireContext(), R.drawable.ic_channel_point_rewards)?.mutate()?.apply { setTint(Color.WHITE) }
+            ?: return value
+        icon.setBounds(0, 0, dp(16), dp(16))
+        return android.text.SpannableStringBuilder("\u00A0 ").append(value).apply {
+            setSpan(com.github.andreyasadchy.xtra.ui.view.CenteredImageSpan(icon), 0, 1, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+    }
+
+    /** One event row: a colour bar and a fading tint of the event's colour, the icon on that colour. */
+    private fun eventRow(color: Int, icon: Int, title: String?, status: String, total: CharSequence, totalLabel: String, onClick: () -> Unit): View {
+        val context = requireContext()
+        val radius = dp(4).toFloat()
+        val tint = android.graphics.drawable.GradientDrawable(
+            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(ColorUtils.setAlphaComponent(color, 0x4D), ColorUtils.setAlphaComponent(color, 0x12)),
+        ).apply { cornerRadius = radius }
+        val bar = android.graphics.drawable.GradientDrawable().apply {
+            setColor(color)
+            cornerRadii = floatArrayOf(radius, radius, 0f, 0f, 0f, 0f, radius, radius)
+        }
+        val background = android.graphics.drawable.LayerDrawable(arrayOf(tint, bar)).apply {
+            setLayerGravity(1, Gravity.START or Gravity.FILL_VERTICAL)
+            setLayerWidth(1, dp(3))
+        }
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(13), dp(10), dp(12), dp(10))
+            this.background = background
+            foreground = context.obtainStyledAttributes(intArrayOf(android.R.attr.selectableItemBackground)).let { a -> a.getDrawable(0).also { a.recycle() } }
+            isClickable = true
+            setOnClickListener { onClick() }
+            addView(ImageView(context).apply {
+                setImageResource(icon)
+                imageTintList = ColorStateList.valueOf(Color.WHITE)
+                setPadding(dp(7), dp(7), dp(7), dp(7))
+                this.background = android.graphics.drawable.GradientDrawable().apply { setColor(color); cornerRadius = radius }
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, LinearLayout.LayoutParams(dp(36), dp(36)))
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(TextView(context).apply {
+                    text = title
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                })
+                addView(TextView(context).apply {
+                    text = status
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                    setTextColor(0xFFADADB8.toInt())
+                })
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(10); marginEnd = dp(8) })
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.END
+                addView(TextView(context).apply {
+                    text = total
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                    setTypeface(typeface, android.graphics.Typeface.BOLD)
+                })
+                addView(TextView(context).apply {
+                    text = totalLabel
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+                    setTextColor(0xFFADADB8.toInt())
+                })
+            })
+        }.also { row ->
+            row.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                if (binding?.eventCards?.childCount ?: 0 > 0) topMargin = dp(6)
+            }
+        }
+    }
+
+    private fun needsIntegrity(state: ChannelPointRewardsState) =
+        state.notice == RewardNotice.REJECTED && state.detail == ChannelPointRewardRedemptionResponse.FAILED_INTEGRITY
+
+    private fun startIntegrityCheck() {
+        if (childFragmentManager.fragments.none { it is IntegrityDialog }) {
+            IntegrityDialog.show(childFragmentManager, IntegrityDialog.CALLBACK_REWARDS)
+        }
+    }
+
+    /** The check stored a fresh token: reload with it; the user picks the reward again. */
+    override fun onIntegrityDialogCallback(callback: String?) {
+        if (callback == IntegrityDialog.CALLBACK_REWARDS) viewModel.refresh(session())
     }
 
     private enum class Tone { GOOD, BAD, NEUTRAL }
@@ -351,6 +524,8 @@ class ChannelPointsDialog : BottomSheetDialogFragment() {
         private const val CHANNEL_LOGIN = "rewardChannelLogin"
         private const val COLUMNS = 3
         private val DEFAULT_TILE = 0xFF5C16C5.toInt()
+        private const val PREDICTION_BLUE = 0xFF387AFF.toInt()
+        private const val POLL_PURPLE = 0xFF9147FF.toInt()
         fun newInstance(channelId: String, channelLogin: String) = ChannelPointsDialog().apply {
             arguments = Bundle().apply { putString(CHANNEL_ID, channelId); putString(CHANNEL_LOGIN, channelLogin) }
         }

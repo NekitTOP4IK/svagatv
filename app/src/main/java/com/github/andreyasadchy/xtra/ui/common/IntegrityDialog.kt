@@ -44,7 +44,12 @@ class IntegrityDialog : DialogFragment() {
         val builder = context.getAlertDialogBuilder()
             .setView(binding.root)
         CookieManager.getInstance().removeAllCookies(null)
-        val token = TwitchApiHelper.getGQLHeaders(context, true)[C.HEADER_TOKEN]?.removePrefix("OAuth ")
+        // Rewards spend with the web token; the check must run for that account and client.
+        val token = if (requireArguments().getString(KEY_CALLBACK) == CALLBACK_REWARDS && !context.prefs().getBoolean(C.ENABLE_INTEGRITY, false)) {
+            context.tokenPrefs().getString(C.GQL_TOKEN_WEB, null)
+        } else {
+            TwitchApiHelper.getGQLHeaders(context, true)[C.HEADER_TOKEN]?.removePrefix("OAuth ")
+        }
         if (!token.isNullOrBlank()) {
             CookieManager.getInstance().setCookie("https://www.twitch.tv", "auth-token=$token")
         }
@@ -98,6 +103,9 @@ class IntegrityDialog : DialogFragment() {
 
     companion object {
         private const val KEY_CALLBACK = "callback"
+
+        /** Callback of the check started by the channel points sheet. */
+        const val CALLBACK_REWARDS = "channel_rewards"
 
         fun show(fragmentManager: FragmentManager, callback: String? = null) {
             IntegrityDialog().apply {
