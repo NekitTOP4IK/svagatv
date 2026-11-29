@@ -1,186 +1,122 @@
 <p align="center">
-  <img src="docs/images/banners/minimal/readme-clean.png" width="100%" alt="ThystTV — violet gem logo and white and cyan wordmark on a dark geometric background">
+  <img src="docs/images/brand/svagaplus.png" width="96" alt="Иконка SvagaTV: утка в красной кепке и очках">
 </p>
 
-<h1 align="center">ThystTV</h1>
+<h1 align="center">SvagaTV</h1>
 
 <p align="center">
-  An open-source Twitch client for Android, with polished playback, floating chat, local viewing stats, and large-screen layouts.
-</p>
-
-<p align="center">
-  <a href="https://github.com/tzii/ThystTV/releases/latest"><img alt="latest release" src="https://img.shields.io/github/v/release/tzii/ThystTV?style=for-the-badge"></a>
-  <a href="https://github.com/tzii/ThystTV/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/tzii/ThystTV/ci.yml?style=for-the-badge&label=CI"></a>
-  <a href="https://github.com/tzii/ThystTV/blob/master/LICENSE"><img alt="license AGPL-3.0" src="https://img.shields.io/github/license/tzii/ThystTV?style=for-the-badge"></a>
-  <img alt="Stars" src="https://img.shields.io/github/stars/tzii/ThystTV?style=for-the-badge">
+  Клиент Twitch для Android с интеграцией <a href="https://svagaplus.com">Сваги+</a>.<br>
+  <sub>An Android Twitch client with Svaga+ integration. Russian-first; based on ThystTV and Xtra.</sub>
 </p>
 
 <p align="center">
-  <a href="#screenshots">Screenshots</a>
+  <a href="https://github.com/NekitTOP4IK/svagatv/releases/latest"><img alt="Последний релиз" src="https://img.shields.io/github/v/release/NekitTOP4IK/svagatv?style=for-the-badge&label=релиз"></a>
+  <a href="https://github.com/NekitTOP4IK/svagatv/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/NekitTOP4IK/svagatv/ci.yml?style=for-the-badge&label=CI"></a>
+  <a href="LICENSE"><img alt="Лицензия AGPL-3.0" src="https://img.shields.io/github/license/NekitTOP4IK/svagatv?style=for-the-badge&label=лицензия"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/NekitTOP4IK/svagatv/releases/latest/download/SvagaTV.apk"><strong>Скачать APK</strong></a>
   ·
-  <a href="#what-thysttv-adds">Features</a>
+  <a href="#возможности">Возможности</a>
   ·
-  <a href="#build-from-source">Build</a>
+  <a href="#установка">Установка</a>
   ·
-  <a href="#credit">Credit</a>
+  <a href="#сборка-из-исходников">Сборка</a>
+  ·
+  <a href="#благодарности">Благодарности</a>
 </p>
 
 ---
 
-## What is ThystTV?
+> [!WARNING]
+> Приложение всё ещё в бете и может не всегда работать корректно! Если вы столкнулись с ошибками - пишите в
+> [Issues](https://github.com/NekitTOP4IK/svagatv/issues)! А если есть предложение по улучшению - создавайте
+> [Pull Request](https://github.com/NekitTOP4IK/svagatv/pulls) (если знаете, что делаете) или напишите
+> [предложение в центре зрителя](https://svagaplus.com/viewer/suggestions).
 
-**ThystTV** is a third-party Twitch client for Android. It is based on [Xtra](https://github.com/crackededed/Xtra), with ThystTV-specific work aimed at making the viewing experience cleaner, faster, and more comfortable on phones, tablets, and large displays.
+## Что это
 
-The **1.6.0 update** adds Spoiler Shield, live clip creation, a three-minute rewind preset and an optional local rewind buffer, two-pane Settings on wide screens and clearer download progress. See the [1.6.0 release notes](docs/release-notes/1.6.0.md) for changes, limitations and upgrade guidance, or [download the latest official signed APK](https://github.com/tzii/ThystTV/releases/latest).
+**SvagaTV** - клиент Twitch для Android с интеграцией [Сваги+](https://svagaplus.com), форк
+[ThystTV](https://github.com/tzii/ThystTV) (который ещё и форк [Xtra](https://github.com/crackededed/Xtra), вот так да).
+Сделано в попытке повторить интерфейс Twitch (вроде получилось), а также добавлена интеграция Сваги+ -
+кастомизация ника, кастомные значки, соцрейтинг.
 
-> ThystTV is a fork of Xtra. A lot of credit goes to the Xtra project for the foundation this app builds on.
+## Возможности
 
-## Screenshots
+### Свага+
 
-Version 1.3 layouts, rendered with sample data ([how they were made](docs/images/review-1.3/README.md)).
+- Стили ников из Сваги+ в чате: цвета, градиенты, свечение, обводка, шрифты и картинки-пресеты.
+- Вход в Свагу+ через Twitch и центр зрителя: свой стиль ника с предпросмотром, соцрейтинг.
 
-<table>
-  <tr>
-    <td width="50%" align="center" valign="top">
-      <strong>Video quality</strong><br><br>
-      <img src="docs/images/review-1.3/quality-font-1.0.png" alt="ThystTV 1.3 Quality overlay with readable codec labels and audio-only and chat-only actions" width="288">
-    </td>
-    <td width="50%" align="center" valign="top">
-      <strong>Playback speed · enlarged text</strong><br><br>
-      <img src="docs/images/review-1.3/speed-large-text.png" alt="ThystTV 1.3 Speed overlay with the current speed, slider and preset buttons at enlarged text size" width="288">
-    </td>
-  </tr>
-</table>
+### Чат как в Twitch
 
-<table>
-  <tr>
-    <td width="50%" align="center" valign="top">
-      <strong>Local Stats</strong><br><br>
-      <img src="docs/images/review-1.3/stats-font-1.0.png" alt="ThystTV 1.3 Stats layout with sample viewing totals, a weekly chart and streaks" width="288">
-    </td>
-    <td width="50%" align="center" valign="top">
-      <strong>Updater and release notes</strong><br><br>
-      <img src="docs/images/review-1.3/updater-dark-1.0.png" alt="ThystTV 1.3 update dialog with sample version details, rendered release notes and download actions" width="288">
-    </td>
-  </tr>
-</table>
+- Прогнозы: плашка над чатом, ставки баллами канала, понятные сообщения об ошибках.
+- Опросы, включая дополнительные голоса за баллы канала.
+- Награды за баллы канала, в том числе «Выделить моё сообщение».
+- Все виды системных сообщений: подписки, подарки, рейды, юбилеи модерации и другие.
+- Уведомления о смене режима чата (только для подписчиков, медленный режим и т. п.).
+- Общий чат нескольких каналов с аватаром канала-источника.
+- Подгрузка сообщений, пропущенных при переподключении.
+- Эмоуты 7TV, BTTV и FFZ, включая живое обновление набора 7TV.
 
-## Floating chat
+### Плеер
 
-Floating chat keeps chat on screen during full-screen playback, so the video doesn't have to shrink into a split layout. The demo below is from a version before 1.3.
+- Вертикальный режим с панелью стримера, как в Twitch.
+- Перемотка прямого эфира назад и кнопка «В эфир».
+- Плавающий чат поверх видео в полноэкранном режиме.
+- Жесты: перемотка, скорость, яркость, громкость; масштаб щипком.
+- Выбор качества по разрешению, частоте кадров и кодеку.
 
-<p align="center">
-  <img src="docs/images/readme/floating-chat.png" alt="Full-screen playback with floating chat overlay" width="760">
-</p>
+### Остальное
 
-https://github.com/user-attachments/assets/99d97579-3340-4200-8aa7-3cae0414560e
+- Отслеживаемые каналы: закреплённые сверху, разделы «В эфире» и «Не в эфире».
+- Пульсирующая точка эфира и таймер трансляции.
+- Локальная статистика просмотра: она остаётся на телефоне.
+- Обновления прямо из приложения, со списком изменений.
+- Аккуратная работа с вырезом камеры и строкой состояния.
 
-<p align="center">
-  <a href="docs/images/readme/floating-chat.mp4">Download the floating chat demo video</a>
-</p>
+## Установка
 
-## What ThystTV adds
+1. Скачайте [SvagaTV.apk](https://github.com/NekitTOP4IK/svagatv/releases/latest/download/SvagaTV.apk).
+   Ссылка всегда ведёт на последнюю версию. Все версии - на странице
+   [релизов](https://github.com/NekitTOP4IK/svagatv/releases).
+2. Откройте файл на телефоне и разрешите установку из этого источника, если Android попросит.
+3. Дальше приложение само предложит обновиться, когда выйдет новая версия.
 
-### Player refinement
+Нужен Android 6.0 или новее. К каждому релизу приложен файл `.sha256` для проверки APK.
 
-- Gesture-based playback controls for horizontal seek, playback speed, brightness, and volume.
-- Pinch to any zoom between Fit and Fill in landscape, with Stretch available in display settings.
-- Rewind a live stream to its recording with replay chat, then return with Go live.
-- Exact quality picks by resolution, frame rate, codec and bitrate, with a separate metered Wi-Fi default.
-- An optional spoiler-free mode that hides VoD lengths and watched progress.
-- On a half-open foldable, video above the hinge with chat below, or side by side in book posture.
-- Quality, Speed, Stream volume and More share consistent overlays with reachable controls.
-- Clearer feedback while interacting with the player.
-- Better visual handling for minimized player states.
-- VoD scrubbing improvements that scale with video duration.
+SvagaTV распространяется независимо и не связан с Twitch Interactive или Amazon.
 
-### Floating chat
+## Сборка из исходников
 
-- Chat overlay designed for full-screen viewing.
-- A cleaner way to keep stream context visible while the video remains primary.
-- Better fit for phones, tablets, and wide layouts.
-
-### Chat and notifications
-
-- Redeem a channel's custom Channel Points rewards from chat after an explicit confirmation.
-- Live notifications follow each channel's notification setting and avoid repeat alerts.
-
-### Local stats
-
-- Watch-history and screen-time insights.
-- Category breakdowns and viewing patterns.
-- Favorite channel and session-focused views.
-- Stats stay local on the device.
-
-### Updater and changelog
-
-- In-app update checks with release details.
-- Changelog previews before downloading a new build.
-- Direct links to the GitHub release when more context is needed.
-
-### Large-screen comfort
-
-- Layout work for tablets and wider Android screens.
-- Player and browsing screens tuned to avoid cramped controls.
-- Player menus and Stats adapt to enlarged text and resized windows.
-
-## Build from source
-
-Recommended local setup:
-
-- Android Studio, current stable release
-- JDK 21
-- Android SDK matching the project configuration
-
-```bash
-./gradlew assembleDebug
-./gradlew test
-./gradlew assembleRelease
-```
-
-On Windows:
+Понадобятся Android Studio (текущая стабильная версия), JDK 21 и Android SDK.
 
 ```powershell
-.\gradlew.bat assembleDebug
-.\gradlew.bat test
-.\gradlew.bat assembleRelease
+.\gradlew.bat assembleDev        # сборка для разработки, ставится рядом с релизной
+.\gradlew.bat test               # юнит-тесты
+.\gradlew.bat lintDebug          # проверка lint
 ```
 
-## Download and install
+На Linux и macOS - то же самое через `./gradlew`. Подписанные релизы собирает GitHub Actions по тегу,
+см. [процесс выпуска](docs/RELEASE_PROCESS.md).
 
-Download the latest APK from [GitHub Releases](https://github.com/tzii/ThystTV/releases/latest). Each release includes an APK checksum; verify the package, checksum, and official signing certificate with the [APK verification guide](docs/APK_VERIFICATION.md) before installing or upgrading.
+## Документация
 
-ThystTV is distributed independently. It is not affiliated with, endorsed by, or sponsored by Twitch Interactive or Amazon.
+- [Процесс выпуска](docs/RELEASE_PROCESS.md)
+- [Тестирование](docs/TESTING.md)
+- [Ручная проверка](docs/MANUAL_QA.md)
+- [Плеер](docs/PLAYER.md)
+- [Жесты](docs/GESTURE_SYSTEM.md)
 
-## Documentation
+## Благодарности
 
-- [Roadmap](docs/ROADMAP.md)
-- [Testing guide](docs/TESTING.md)
-- [Manual QA](docs/MANUAL_QA.md)
-- [Player notes](docs/PLAYER.md)
-- [Gesture system](docs/GESTURE_SYSTEM.md)
-- [Release process](docs/RELEASE_PROCESS.md)
-- [1.4.0 release notes](docs/release-notes/1.4.0.md)
-- [1.3.1 release notes](docs/release-notes/1.3.1.md)
-- [Distribution policy](docs/DISTRIBUTION.md)
-- [APK verification guide](docs/APK_VERIFICATION.md)
-- [Security policy](SECURITY.md)
-- [Upstream sync policy](docs/UPSTREAM_SYNC.md)
-- [Upstream sync ledger](docs/UPSTREAM_SYNC_LEDGER.md)
-- [Visual identity](docs/VISUAL_IDENTITY.md)
+- [Xtra](https://github.com/crackededed/Xtra) - основа клиента и годы работы, без которых этого форка бы не было.
+- [ThystTV](https://github.com/tzii/ThystTV) - плеер, плавающий чат, статистика, обновлялка и многое другое.
+- [Frosty](https://github.com/tommyxchow/frosty) Томми Чоу (AGPL-3.0) - переписаны на Kotlin: пульсирующая
+  точка эфира и таймер трансляции, закреплённые и офлайн-разделы в отслеживаемых, заглушки при загрузке,
+  уведомления в чате.
 
-## Contributing
+## Лицензия
 
-Contributions should stay focused, reviewable, and easy to test. For UI work, include screenshots. For player or gesture changes, include manual test notes for live playback, VoDs, orientation changes, and minimize/restore behavior. Report bugs through [GitHub Issues](https://github.com/tzii/ThystTV/issues).
-
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a non-trivial pull request.
-
-## Credit
-
-ThystTV is based on [Xtra](https://github.com/crackededed/Xtra). The upstream project deserves major credit for the base client, architecture, and years of work that made this fork possible.
-
-Several viewing touches are adapted from [Frosty](https://github.com/tommyxchow/frosty) by Tommy Chow (AGPL-3.0), rewritten in Kotlin: the pulsing live dot and shared stream timer, pinned and offline sections on Following, loading placeholders, and in-chat notices.
-
-## License
-
-ThystTV is licensed under the [GNU Affero General Public License v3.0](LICENSE).
+SvagaTV распространяется по лицензии [GNU Affero General Public License v3.0](LICENSE).
