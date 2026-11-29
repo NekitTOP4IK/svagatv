@@ -488,6 +488,8 @@ class SettingsActivity : AppCompatActivity() {
                 true
             }
             findPreference<Preference>("check_updates")?.summary = getString(R.string.current_version, BuildConfig.VERSION_NAME)
+            findPreference<Preference>("check_updates")?.isVisible = BuildConfig.UPDATES_ENABLED
+            findPreference<Preference>("update_settings")?.isVisible = BuildConfig.UPDATES_ENABLED
             findPreference<Preference>("check_updates")?.setOnPreferenceClickListener {
                 viewModel.checkUpdates(
                     requireContext().prefs().getString(C.NETWORK_LIBRARY, "OkHttp"),
@@ -595,10 +597,12 @@ class SettingsActivity : AppCompatActivity() {
                     }
                 }
             }
-            viewModel.loadLatestRelease(
-                requireContext().prefs().getString(C.NETWORK_LIBRARY, "OkHttp"),
-                UpdateUtils.resolveReleaseApiUrl(requireContext().prefs().getString(C.UPDATE_URL, null))
-            )
+            if (BuildConfig.UPDATES_ENABLED) {
+                viewModel.loadLatestRelease(
+                    requireContext().prefs().getString(C.NETWORK_LIBRARY, "OkHttp"),
+                    UpdateUtils.resolveReleaseApiUrl(requireContext().prefs().getString(C.UPDATE_URL, null))
+                )
+            }
         }
 
         override fun onDestroyView() {
@@ -1593,6 +1597,8 @@ class SettingsActivity : AppCompatActivity() {
             showCheckingRelease()
             renderMarkdown(binding.bundledChangelog, bundledChangelog())
 
+            binding.checkUpdatesButton.isVisible = BuildConfig.UPDATES_ENABLED
+            binding.updateSettingsButton.isVisible = BuildConfig.UPDATES_ENABLED
             binding.checkUpdatesButton.setOnClickListener {
                 showCheckingRelease()
                 viewModel.checkUpdates(
@@ -1685,7 +1691,7 @@ class SettingsActivity : AppCompatActivity() {
             ))
             binding.latestReleaseNotesPanel.isVisible = true
             renderMarkdown(binding.latestReleaseNotes, releaseNotes(requireContext(), releaseInfo))
-            binding.downloadUpdateButton.isVisible = latestUpdateInfo != null
+            binding.downloadUpdateButton.isVisible = BuildConfig.UPDATES_ENABLED && latestUpdateInfo != null
             binding.viewOnGithubButton.isVisible = !releaseInfo.releaseUrl.isNullOrBlank()
             if (latestReleaseTag != releaseInfo.tagName) {
                 latestReleaseTag = releaseInfo.tagName

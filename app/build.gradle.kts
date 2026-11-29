@@ -58,6 +58,8 @@ android {
         versionCode = 18
         versionName = "1.6.0-svaga1"
         buildConfigField("String", "SVAGA_STAGING_URL", "\"\"")
+        // Off in the dev build: it installs as ".dev", so a release APK would not update it.
+        buildConfigField("boolean", "UPDATES_ENABLED", "true")
     }
 
     buildTypes {
@@ -83,6 +85,7 @@ android {
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-DEV"
             signingConfig = signingConfigs.getByName("debug")
+            buildConfigField("boolean", "UPDATES_ENABLED", "false")
             matchingFallbacks += listOf("release")
             buildConfigField("String", "SVAGA_STAGING_URL", "\"${svagaStagingUrl.replace("\\", "").replace("\"", "")}\"")
         }

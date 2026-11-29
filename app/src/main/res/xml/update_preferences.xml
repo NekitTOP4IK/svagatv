@@ -10,7 +10,7 @@
         app:useSimpleSummaryProvider="true" />
 
     <SwitchPreferenceCompat
-        android:defaultValue="false"
+        android:defaultValue="true"
         android:key="update_check_enabled"
         android:title="@string/auto_check_updates"
         app:iconSpaceReserved="false"
