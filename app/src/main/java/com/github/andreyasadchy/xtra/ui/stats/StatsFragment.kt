@@ -9,7 +9,6 @@ import android.widget.LinearLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
-import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -66,11 +65,11 @@ class StatsFragment : Fragment(R.layout.fragment_stats), Scrollable {
 
     private var screenTimeCard = StatsDashboardItem.ScreenTime(
         chartData = emptyList(),
-        dailyAverageText = "0m",
+        dailyAverageText = "0",
         weekChangeText = "",
-        todayTimeText = "0m",
+        todayTimeText = "0",
         rangeTotalLabelText = "",
-        weekTotalText = "0m",
+        weekTotalText = "0",
     )
     private var streakCard = StatsDashboardItem.Streak(
         currentStreakText = "0",
@@ -218,9 +217,8 @@ class StatsFragment : Fragment(R.layout.fragment_stats), Scrollable {
 
             ViewCompat.setOnApplyWindowInsetsListener(root) { _, windowInsets ->
                 val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-                toolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                    topMargin = insets.top
-                }
+                // Below the status bar and beside the camera cutout even when the toolbar scrolls away.
+                root.updatePadding(left = insets.left, top = insets.top, right = insets.right)
                 if (activity.findViewById<LinearLayout>(R.id.navBarContainer)?.isVisible == false) {
                     val systemBars = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
                     statsRecyclerView.updatePadding(bottom = resources.getDimensionPixelSize(R.dimen.stats_page_padding) + systemBars.bottom)
@@ -294,11 +292,11 @@ class StatsFragment : Fragment(R.layout.fragment_stats), Scrollable {
     private fun initializeDefaultCards() {
         screenTimeCard = StatsDashboardItem.ScreenTime(
             chartData = emptyList(),
-            dailyAverageText = "0m",
+            dailyAverageText = "0",
             weekChangeText = getString(R.string.stats_week_trend_none),
-            todayTimeText = "0m",
+            todayTimeText = "0",
             rangeTotalLabelText = getString(R.string.last_7_days),
-            weekTotalText = "0m",
+            weekTotalText = "0",
         )
         streakCard = StatsDashboardItem.Streak("0", "0")
         categoriesCard = StatsDashboardItem.Categories(emptyList())
@@ -484,11 +482,7 @@ class StatsFragment : Fragment(R.layout.fragment_stats), Scrollable {
         val hours = safeSeconds / 3600
         val minutes = (safeSeconds % 3600) / 60
 
-        return buildString {
-            if (hours > 0) append("${hours}h")
-            if (hours > 0 && minutes > 0) append(" ")
-            if (minutes > 0 || hours == 0L) append("${minutes}m")
-        }.trim()
+        return com.github.andreyasadchy.xtra.util.DurationText.short(requireContext(), hours * 3600 + minutes * 60)
     }
 
     override fun scrollToTop() {

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <plurals name="views">
         <item quantity="one">%s view</item>
         <item quantity="other">%s views</item>
@@ -36,8 +36,36 @@
         <item quantity="one">%s member</item>
         <item quantity="other">%s members</item>
     </plurals>
-    <plurals name="stats_sessions" translatable="false">
+    <plurals name="stats_sessions" tools:ignore="MissingTranslation">
         <item quantity="one">%d session</item>
         <item quantity="other">%d sessions</item>
+    </plurals>
+    <plurals name="prediction_voters" tools:ignore="MissingTranslation">
+        <item quantity="one">%s voter</item>
+        <item quantity="other">%s voters</item>
+    </plurals>
+    <plurals name="notice_months" tools:ignore="MissingTranslation">
+        <item quantity="one">%s month</item>
+        <item quantity="other">%s months</item>
+    </plurals>
+    <plurals name="notice_streams" tools:ignore="MissingTranslation">
+        <item quantity="one">%s stream</item>
+        <item quantity="other">%s streams</item>
+    </plurals>
+    <plurals name="notice_gift_subs" tools:ignore="MissingTranslation">
+        <item quantity="one">%s sub</item>
+        <item quantity="other">%s subs</item>
+    </plurals>
+    <plurals name="notice_viewers" tools:ignore="MissingTranslation">
+        <item quantity="one">%s viewer</item>
+        <item quantity="other">%s viewers</item>
+    </plurals>
+    <plurals name="poll_votes" tools:ignore="MissingTranslation">
+        <item quantity="one">%s vote</item>
+        <item quantity="other">%s votes</item>
+    </plurals>
+    <plurals name="chat_new_messages" tools:ignore="MissingTranslation">
+        <item quantity="one">%s new message</item>
+        <item quantity="other">%s new messages</item>
     </plurals>
 </resources>

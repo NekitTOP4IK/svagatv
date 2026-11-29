@@ -54,4 +54,52 @@
         <item quantity="many">%s участников</item>
         <item quantity="other">%s участников</item>
     </plurals>
+    <plurals name="prediction_voters">
+        <item quantity="one">%s участник</item>
+        <item quantity="few">%s участника</item>
+        <item quantity="many">%s участников</item>
+        <item quantity="other">%s участника</item>
+    </plurals>
+    <plurals name="notice_months">
+        <item quantity="one">%s месяц</item>
+        <item quantity="few">%s месяца</item>
+        <item quantity="many">%s месяцев</item>
+        <item quantity="other">%s месяца</item>
+    </plurals>
+    <plurals name="notice_streams">
+        <item quantity="one">%s трансляцию</item>
+        <item quantity="few">%s трансляции</item>
+        <item quantity="many">%s трансляций</item>
+        <item quantity="other">%s трансляции</item>
+    </plurals>
+    <plurals name="notice_gift_subs">
+        <item quantity="one">%s подписку</item>
+        <item quantity="few">%s подписки</item>
+        <item quantity="many">%s подписок</item>
+        <item quantity="other">%s подписки</item>
+    </plurals>
+    <plurals name="notice_viewers">
+        <item quantity="one">%s зритель</item>
+        <item quantity="few">%s зрителя</item>
+        <item quantity="many">%s зрителей</item>
+        <item quantity="other">%s зрителя</item>
+    </plurals>
+    <plurals name="poll_votes">
+        <item quantity="one">%s голос</item>
+        <item quantity="few">%s голоса</item>
+        <item quantity="many">%s голосов</item>
+        <item quantity="other">%s голоса</item>
+    </plurals>
+    <plurals name="chat_new_messages">
+        <item quantity="one">%s новое сообщение</item>
+        <item quantity="few">%s новых сообщения</item>
+        <item quantity="many">%s новых сообщений</item>
+        <item quantity="other">%s новых сообщения</item>
+    </plurals>
+    <plurals name="stats_sessions">
+        <item quantity="one">%d сеанс</item>
+        <item quantity="few">%d сеанса</item>
+        <item quantity="many">%d сеансов</item>
+        <item quantity="other">%d сеанса</item>
+    </plurals>
 </resources>

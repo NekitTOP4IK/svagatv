@@ -51,11 +51,7 @@ class FavoriteChannelsAdapter : ListAdapter<FavoriteChannelRow, FavoriteChannels
         private fun formatDurationShort(totalSeconds: Long): String {
             val hours = totalSeconds / 3600
             val minutes = (totalSeconds % 3600) / 60
-            return if (hours > 0L) {
-                String.format("%dh %02dm", hours, minutes)
-            } else {
-                String.format("%dm", minutes)
-            }
+            return com.github.andreyasadchy.xtra.util.DurationText.short(binding.root.context, hours * 3600 + minutes * 60)
         }
     }
 

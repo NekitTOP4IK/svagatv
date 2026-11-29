@@ -44,8 +44,8 @@
     <string name="chat_only">Chat only</string>
     <string name="video_quality" tools:ignore="MissingTranslation">Video quality</string>
     <string name="audio_chat_modes" tools:ignore="MissingTranslation">Audio / chat only</string>
-    <string name="audio_only_quality_summary" translatable="false">Keep audio playback without video</string>
-    <string name="chat_only_quality_summary" translatable="false">Keep chat visible without video playback</string>
+    <string name="audio_only_quality_summary" tools:ignore="MissingTranslation">Keep audio playback without video</string>
+    <string name="chat_only_quality_summary" tools:ignore="MissingTranslation">Keep chat visible without video playback</string>
     <string name="select_quality">Select quality</string>
     <string name="download">Download</string>
     <string name="downloading">Downloading...</string>
@@ -75,7 +75,7 @@
     <string name="permission_denied">Required permissions were denied.</string>
     <string name="nothing_here">Nothing here</string>
     <string name="watch_live">Watch live</string>
-    <string name="open_player">Open player</string>
+    <string name="open_player">Player</string>
     <string name="error_stream">Error when loading stream</string>
     <string name="dark">Dark</string>
     <string name="amoled">Black</string>
@@ -418,7 +418,7 @@
     <string name="vod_remove_ignore">Remove from ignore list</string>
     <string name="remove_bookmark">Remove bookmark</string>
     <string name="saved">Saved</string>
-    <string name="stats" translatable="false">Stats</string>
+    <string name="stats" tools:ignore="MissingTranslation">Stats</string>
     <string name="refresh">Refresh</string>
     <string name="disabled">Disabled</string>
     <string name="live_target_offset">Live target offset</string>
@@ -486,8 +486,8 @@
     <string name="stream_offline">%s is now offline</string>
     <string name="keep_screen_on_when_paused">Keep screen on when video is paused</string>
     <string name="stream_proxy">Stream proxy</string>
-    <string name="player_data_saver" translatable="false">Data saver</string>
-    <string name="data_saver_mode" translatable="false">Data saver mode enabled</string>
+    <string name="player_data_saver" tools:ignore="MissingTranslation">Data saver</string>
+    <string name="data_saver_mode" tools:ignore="MissingTranslation">Data saver mode enabled</string>
     <string name="stream_proxy_url">Custom proxy URL</string>
     <string name="stream_proxy_url_desc">\"$channel\" will be replaced with channel login</string>
     <string name="proxy_error">Proxy error</string>
@@ -588,7 +588,7 @@
     <string name="backup_settings">Backup settings and data</string>
     <string name="restore_settings">Restore settings and data</string>
     <string name="share">Share</string>
-    <string name="system_about" translatable="false">System &amp; About</string>
+    <string name="system_about" tools:ignore="MissingTranslation">System &amp; About</string>
     <string name="settings_group_appearance" tools:ignore="MissingTranslation">Appearance</string>
     <string name="settings_group_watching" tools:ignore="MissingTranslation">Watching</string>
     <string name="settings_group_network" tools:ignore="MissingTranslation">Network &amp; account</string>
@@ -626,29 +626,29 @@
     <string name="settings_restore_summary" tools:ignore="MissingTranslation">Load settings from a backup</string>
     <string name="settings_debug_summary" tools:ignore="MissingTranslation">Developer and API options</string>
     <string name="check_updates">Check for updates</string>
-    <string name="updater" translatable="false">Updater</string>
-    <string name="changelog" translatable="false">Changelog</string>
-    <string name="latest_release" translatable="false">Latest release</string>
-    <string name="bundled_changelog" translatable="false">Bundled changelog</string>
-    <string name="current_version" translatable="false">Current version %s</string>
-    <string name="checking_for_updates" translatable="false">Checking for updates...</string>
-    <string name="latest_release_unavailable" translatable="false">Could not load the latest release. Showing the bundled changelog below.</string>
-    <string name="latest_release_installed" translatable="false">You are on the latest release.</string>
-    <string name="new_version_available" translatable="false">New version available</string>
-    <string name="about_thysttv_message" translatable="false">ThystTV %s\n\nA Twitch client based on Xtra, with ThystTV branding, player polish, and built-in update support.</string>
+    <string name="updater" tools:ignore="MissingTranslation">Updater</string>
+    <string name="changelog" tools:ignore="MissingTranslation">Changelog</string>
+    <string name="latest_release" tools:ignore="MissingTranslation">Latest release</string>
+    <string name="bundled_changelog" tools:ignore="MissingTranslation">Bundled changelog</string>
+    <string name="current_version" tools:ignore="MissingTranslation">Current version %s</string>
+    <string name="checking_for_updates" tools:ignore="MissingTranslation">Checking for updates...</string>
+    <string name="latest_release_unavailable" tools:ignore="MissingTranslation">Could not load the latest release. Showing the bundled changelog below.</string>
+    <string name="latest_release_installed" tools:ignore="MissingTranslation">You are on the latest release.</string>
+    <string name="new_version_available" tools:ignore="MissingTranslation">New version available</string>
+    <string name="about_thysttv_message" tools:ignore="MissingTranslation">ThystTV %s\n\nA Twitch client based on Xtra, with ThystTV branding, player polish, and built-in update support.</string>
     <string name="no_updates_found">No updates found</string>
     <string name="update_available">Update available</string>
-    <string name="update_whats_new" translatable="false">What’s new</string>
-    <string name="update_version_change" translatable="false">Update from version %1$s to %2$s</string>
-    <string name="update_download_action" translatable="false">Download update</string>
-    <string name="update_release_page" translatable="false">Release page</string>
-    <string name="update_preparing" translatable="false">Preparing download…</string>
+    <string name="update_whats_new" tools:ignore="MissingTranslation">What’s new</string>
+    <string name="update_version_change" tools:ignore="MissingTranslation">Update from version %1$s to %2$s</string>
+    <string name="update_download_action" tools:ignore="MissingTranslation">Download update</string>
+    <string name="update_release_page" tools:ignore="MissingTranslation">Release page</string>
+    <string name="update_preparing" tools:ignore="MissingTranslation">Preparing download…</string>
     <string name="update_bytes" translatable="false">%1$s of %2$s</string>
-    <string name="update_bytes_unknown" translatable="false">%1$s downloaded</string>
-    <string name="update_failed_title" translatable="false">Couldn’t prepare the update</string>
-    <string name="update_failed_message" translatable="false">Check your connection and try again, or download the APK in your browser.</string>
-    <string name="update_retry" translatable="false">Try again</string>
-    <string name="update_browser" translatable="false">Open in browser</string>
+    <string name="update_bytes_unknown" tools:ignore="MissingTranslation">%1$s downloaded</string>
+    <string name="update_failed_title" tools:ignore="MissingTranslation">Couldn’t prepare the update</string>
+    <string name="update_failed_message" tools:ignore="MissingTranslation">Check your connection and try again, or download the APK in your browser.</string>
+    <string name="update_retry" tools:ignore="MissingTranslation">Try again</string>
+    <string name="update_browser" tools:ignore="MissingTranslation">Open in browser</string>
     <string name="update_message">Download latest update?</string>
     <string name="update_release_message" translatable="false">%1$s\n%2$s\n\n%3$s</string>
     <string name="downloading_update">Downloading update...</string>
@@ -658,10 +658,10 @@
     <string name="auto_check_updates">Check for updates on startup</string>
     <string name="update_check_frequency">Update check frequency</string>
     <string name="update_check_frequency_summary">Every %s days</string>
-    <string name="later" translatable="false">Later</string>
-    <string name="view_on_github" translatable="false">View on GitHub</string>
-    <string name="unknown" translatable="false">Unknown</string>
-    <string name="no_release_notes" translatable="false">No release notes provided.</string>
+    <string name="later" tools:ignore="MissingTranslation">Later</string>
+    <string name="view_on_github" tools:ignore="MissingTranslation">View on GitHub</string>
+    <string name="unknown" tools:ignore="MissingTranslation">Unknown</string>
+    <string name="no_release_notes" tools:ignore="MissingTranslation">No release notes provided.</string>
     <string name="notification_live_channel_title">Live notifications</string>
     <string name="live_notification">%s is live</string>
     <string name="live_notifications">Live notifications</string>
@@ -793,13 +793,13 @@
     <string name="delete_filter_message">Are you sure you want to delete this filter?</string>
     <string name="use_custom_playback_service">Use custom playback service</string>
     <string name="move_player_freely">Move minimized player freely</string>
-    <string name="floating_chat_transparency" translatable="false">Floating chat opacity</string>
-    <string name="floating_chat_button" translatable="false">Floating chat button</string>
-    <string name="floating_chat_enabled" translatable="false">Enable floating chat</string>
-    <string name="floating_chat_enabled_summary" translatable="false">Allow floating chat mode when double-tapping video</string>
-    <string name="floating_chat_high_visibility" translatable="false">High visibility mode</string>
-    <string name="floating_chat_drag" translatable="false">Drag to move chat</string>
-    <string name="floating_chat_resize" translatable="false">Drag to resize chat</string>
+    <string name="floating_chat_transparency" tools:ignore="MissingTranslation">Floating chat opacity</string>
+    <string name="floating_chat_button" tools:ignore="MissingTranslation">Floating chat button</string>
+    <string name="floating_chat_enabled" tools:ignore="MissingTranslation">Enable floating chat</string>
+    <string name="floating_chat_enabled_summary" tools:ignore="MissingTranslation">Allow floating chat mode when double-tapping video</string>
+    <string name="floating_chat_high_visibility" tools:ignore="MissingTranslation">High visibility mode</string>
+    <string name="floating_chat_drag" tools:ignore="MissingTranslation">Drag to move chat</string>
+    <string name="floating_chat_resize" tools:ignore="MissingTranslation">Drag to resize chat</string>
     <string name="store_recent_searches">Store recent searches</string>
     <string name="delete_recent_searches">Delete recent searches</string>
     <string name="delete_recent_searches_message">Are you sure you want to delete all recent searches?</string>
@@ -818,33 +818,33 @@
     <string name="compact_number_formatting">Compact number formatting</string>
 
     <!-- Stats Screen -->
-    <string name="screen_time" translatable="false">Screen Time</string>
-    <string name="daily_average" translatable="false">daily average</string>
-    <string name="last_7_days" translatable="false">Last 7 days</string>
-    <string name="last_30_days" translatable="false">Last 30 days</string>
-    <string name="stats_all_time" translatable="false">All time</string>
-    <string name="stats_range_7_days" translatable="false">7 days</string>
-    <string name="stats_range_30_days" translatable="false">30 days</string>
-    <string name="stats_range_all_time" translatable="false">All time</string>
-    <string name="current_streak" translatable="false">Current streak</string>
-    <string name="longest_streak" translatable="false">Longest streak</string>
-    <string name="categories_watched" translatable="false">Categories Watched</string>
-    <string name="peak_viewing_times" translatable="false">Peak Viewing Times</string>
-    <string name="favorite_channels" translatable="false">Favorite Channels</string>
-    <string name="stats_loyalty_badge" translatable="false">%1$d Loyalty</string>
+    <string name="screen_time" tools:ignore="MissingTranslation">Screen Time</string>
+    <string name="daily_average" tools:ignore="MissingTranslation">daily average</string>
+    <string name="last_7_days" tools:ignore="MissingTranslation">Last 7 days</string>
+    <string name="last_30_days" tools:ignore="MissingTranslation">Last 30 days</string>
+    <string name="stats_all_time" tools:ignore="MissingTranslation">All time</string>
+    <string name="stats_range_7_days" tools:ignore="MissingTranslation">7 days</string>
+    <string name="stats_range_30_days" tools:ignore="MissingTranslation">30 days</string>
+    <string name="stats_range_all_time" tools:ignore="MissingTranslation">All time</string>
+    <string name="current_streak" tools:ignore="MissingTranslation">Current streak</string>
+    <string name="longest_streak" tools:ignore="MissingTranslation">Longest streak</string>
+    <string name="categories_watched" tools:ignore="MissingTranslation">Categories Watched</string>
+    <string name="peak_viewing_times" tools:ignore="MissingTranslation">Peak Viewing Times</string>
+    <string name="favorite_channels" tools:ignore="MissingTranslation">Favorite Channels</string>
+    <string name="stats_loyalty_badge" tools:ignore="MissingTranslation">%1$d Loyalty</string>
     <string name="stats_rank_format" translatable="false">#%1$d</string>
-    <string name="no_data" translatable="false">No data yet</string>
-    <string name="days_streak" translatable="false">days</string>
-    <string name="stats_week_trend_none" translatable="false">No previous data</string>
-    <string name="stats_week_trend_new" translatable="false">New this week</string>
-    <string name="stats_week_trend_flat" translatable="false">Flat vs last week</string>
-    <string name="stats_week_trend_up" translatable="false">Up %1$d%% vs last week</string>
-    <string name="stats_week_trend_down" translatable="false">Down %1$d%% vs last week</string>
-    <string name="speed_normal" translatable="false">Normal</string>
-    <string name="speed_decrease" translatable="false">Decrease speed</string>
-    <string name="speed_increase" translatable="false">Increase speed</string>
-    <string name="seek_forward" translatable="false">Fast Forward</string>
-    <string name="seek_backward" translatable="false">Rewind</string>
+    <string name="no_data" tools:ignore="MissingTranslation">No data yet</string>
+    <string name="days_streak" tools:ignore="MissingTranslation">days</string>
+    <string name="stats_week_trend_none" tools:ignore="MissingTranslation">No previous data</string>
+    <string name="stats_week_trend_new" tools:ignore="MissingTranslation">New this week</string>
+    <string name="stats_week_trend_flat" tools:ignore="MissingTranslation">Flat vs last week</string>
+    <string name="stats_week_trend_up" tools:ignore="MissingTranslation">Up %1$d%% vs last week</string>
+    <string name="stats_week_trend_down" tools:ignore="MissingTranslation">Down %1$d%% vs last week</string>
+    <string name="speed_normal" tools:ignore="MissingTranslation">Normal</string>
+    <string name="speed_decrease" tools:ignore="MissingTranslation">Decrease speed</string>
+    <string name="speed_increase" tools:ignore="MissingTranslation">Increase speed</string>
+    <string name="seek_forward" tools:ignore="MissingTranslation">Fast Forward</string>
+    <string name="seek_backward" tools:ignore="MissingTranslation">Rewind</string>
 
     <string name="player_gestures_category" tools:ignore="MissingTranslation">Gestures</string>
     <string name="player_gestures_enabled" tools:ignore="MissingTranslation">Enable gestures</string>
@@ -972,11 +972,11 @@
     <string name="streamer_panel_bell_needs_follow" tools:ignore="MissingTranslation">Follow the channel to get notifications</string>
     <string name="streamer_panel_bell_failed" tools:ignore="MissingTranslation">Could not change notifications</string>
     <string name="channel_rewards_twitch_code" tools:ignore="MissingTranslation">Twitch: %1$s</string>
+    <string name="channel_rewards_integrity" tools:ignore="MissingTranslation">Twitch wants to verify the app before spending points. Pass the check, then pick the reward again.</string>
+    <string name="channel_rewards_integrity_action" tools:ignore="MissingTranslation">Verify</string>
     <string name="chat_input_hint" tools:ignore="MissingTranslation">Send a message</string>
     <string name="points_thousands" tools:ignore="MissingTranslation">%1$sK</string>
     <string name="points_millions" tools:ignore="MissingTranslation">%1$sM</string>
-    <string name="channel_rewards_you" tools:ignore="MissingTranslation">You on this channel</string>
-    <string name="channel_rewards_you_pending" tools:ignore="MissingTranslation">Your Twitch badges and colour appear once chat connects with your account.</string>
     <string name="channel_rewards_highlight" tools:ignore="MissingTranslation">Highlight my message</string>
     <string name="stv_event_someone" tools:ignore="MissingTranslation">Someone</string>
     <string name="stv_event_added" tools:ignore="MissingTranslation">%1$s added the emote</string>
@@ -1165,7 +1165,10 @@
     <string name="svaga_tg_banner_title" tools:ignore="MissingTranslation">Telegram is not linked</string>
     <string name="svaga_tg_banner_summary" tools:ignore="MissingTranslation">Without it Svaga+ cannot see your subscriptions or apply your nickname style</string>
     <string name="svaga_tg_banner_action" tools:ignore="MissingTranslation">Link</string>
-    <string name="svaga_swagometer_format" tools:ignore="MissingTranslation">Свагометр: %1$s · Соц. рейтинг: %2$d</string>
+    <string name="svaga_rating_caption" tools:ignore="MissingTranslation">%1$s / Swagometer (social rating)</string>
+    <string name="svaga_vote_cooldown" tools:ignore="MissingTranslation">You can vote for this viewer again in %1$s</string>
+    <string name="svaga_vote_cooldown_plain" tools:ignore="MissingTranslation">You already voted for this viewer recently</string>
+    <string name="svaga_vote_failed" tools:ignore="MissingTranslation">Could not vote</string>
     <string name="svaga_set_alias" tools:ignore="MissingTranslation">Set custom nickname (Alias)</string>
     <string name="svaga_alias_hint" tools:ignore="MissingTranslation">Custom nickname for %1$s (leave empty to reset)</string>
     <string name="svaga_badge_how_to_get" tools:ignore="MissingTranslation">How to get</string>
@@ -1177,4 +1180,122 @@
     <string name="remove_favorite_emote" tools:ignore="MissingTranslation">Remove from Favorites</string>
     <string name="chat_zebra_stripes" tools:ignore="MissingTranslation">Alternating message backgrounds</string>
     <string name="chat_swipe_to_reply" tools:ignore="MissingTranslation">Swipe message left to reply</string>
+    <string name="prediction_label" tools:ignore="MissingTranslation">Channel points prediction</string>
+    <string name="prediction_button" tools:ignore="MissingTranslation">Predict</string>
+    <string name="prediction_total" tools:ignore="MissingTranslation">Total</string>
+    <string name="prediction_points_pair" tools:ignore="MissingTranslation">%1$s and %2$s</string>
+    <string name="prediction_amount_hint" tools:ignore="MissingTranslation">Points</string>
+    <string name="prediction_amount_all" tools:ignore="MissingTranslation">All</string>
+    <string name="prediction_balance" tools:ignore="MissingTranslation">Your balance: %1$s</string>
+    <string name="prediction_time_left" tools:ignore="MissingTranslation">Predictions close in %1$s</string>
+    <string name="prediction_open" tools:ignore="MissingTranslation">Predictions are open</string>
+    <string name="prediction_closed" tools:ignore="MissingTranslation">Prediction closed</string>
+    <string name="prediction_winner" tools:ignore="MissingTranslation">Winner: %1$s</string>
+    <string name="prediction_canceled" tools:ignore="MissingTranslation">Prediction canceled, points refunded</string>
+    <string name="prediction_share" tools:ignore="MissingTranslation">%1$d%%</string>
+    <string name="prediction_ratio" tools:ignore="MissingTranslation">1:%1$s</string>
+    <string name="prediction_bet" tools:ignore="MissingTranslation">Bet %1$s</string>
+    <string name="prediction_bet_done" tools:ignore="MissingTranslation">Your %1$s on “%2$s” is in</string>
+    <string name="prediction_integrity" tools:ignore="MissingTranslation">Twitch wants to verify the app. Pass the check, then bet again.</string>
+    <string name="prediction_integrity_done" tools:ignore="MissingTranslation">Check passed, place your bet again</string>
+    <string name="prediction_bet_unknown" tools:ignore="MissingTranslation">Could not tell whether the bet went through. Check your balance.</string>
+    <string name="prediction_error_points" tools:ignore="MissingTranslation">Not enough points</string>
+    <string name="prediction_error_closed" tools:ignore="MissingTranslation">Predictions are already closed</string>
+    <string name="prediction_error_limit" tools:ignore="MissingTranslation">The bet is too large</string>
+    <string name="prediction_error" tools:ignore="MissingTranslation">Twitch rejected the bet</string>
+    <string name="prediction_closes_in" tools:ignore="MissingTranslation">Prediction closes in %1$s</string>
+    <string name="prediction_started" tools:ignore="MissingTranslation">Prediction started %1$s</string>
+    <string name="prediction_waiting" tools:ignore="MissingTranslation">Waiting for the result</string>
+    <string name="prediction_manager" tools:ignore="MissingTranslation">Streamers can’t predict on their own channel</string>
+    <string name="prediction_your_bet" tools:ignore="MissingTranslation">Your prediction: %1$s on “%2$s”</string>
+    <string name="prediction_custom_amount" tools:ignore="MissingTranslation">Custom amount</string>
+    <string name="prediction_error_forbidden" tools:ignore="MissingTranslation">Twitch doesn’t allow you to take part in this prediction</string>
+    <string name="prediction_error_not_found" tools:ignore="MissingTranslation">This prediction or outcome no longer exists</string>
+    <string name="prediction_error_in_progress" tools:ignore="MissingTranslation">The bet is still being processed</string>
+    <string name="prediction_error_max_event" tools:ignore="MissingTranslation">That’s over the points limit for one prediction</string>
+    <string name="prediction_error_multiple" tools:ignore="MissingTranslation">You already predicted another outcome; you can only add points to it</string>
+    <string name="prediction_error_region" tools:ignore="MissingTranslation">Predictions aren’t available in your region</string>
+    <string name="prediction_error_category_region" tools:ignore="MissingTranslation">Predictions for this category aren’t available in your region</string>
+    <string name="prediction_error_tos" tools:ignore="MissingTranslation">Accept the Predictions terms on twitch.tv first</string>
+    <string name="prediction_error_rate" tools:ignore="MissingTranslation">Too many requests, try again in a few seconds</string>
+    <string name="prediction_error_manager" tools:ignore="MissingTranslation">Streamers and prediction managers can’t predict on their channel</string>
+    <string name="prediction_error_spectator" tools:ignore="MissingTranslation">You can’t take part in this prediction</string>
+    <string name="prediction_error_spectator_duplicate" tools:ignore="MissingTranslation">You already made a prediction here</string>
+    <string name="notice_tier" tools:ignore="MissingTranslation">at Tier %1$s</string>
+    <string name="notice_tier_prime" tools:ignore="MissingTranslation">with Prime</string>
+    <string name="notice_anonymous" tools:ignore="MissingTranslation">An anonymous user</string>
+    <string name="notice_sub" tools:ignore="MissingTranslation">%1$s subscribed %2$s!</string>
+    <string name="notice_resub" tools:ignore="MissingTranslation">%1$s subscribed %2$s. They’ve subscribed for %3$s!</string>
+    <string name="notice_streak" tools:ignore="MissingTranslation">%1$s in a row!</string>
+    <string name="notice_subgift" tools:ignore="MissingTranslation">%1$s gifted a sub %2$s to %3$s!</string>
+    <string name="notice_gift_total" tools:ignore="MissingTranslation">They’ve gifted %1$s in the channel!</string>
+    <string name="notice_mystery_gift" tools:ignore="MissingTranslation">%1$s is gifting %2$s %3$s to the community!</string>
+    <string name="notice_gift_upgrade" tools:ignore="MissingTranslation">%1$s is continuing the gift sub they got from %2$s!</string>
+    <string name="notice_anon_gift_upgrade" tools:ignore="MissingTranslation">%1$s is continuing the gift sub they got from an anonymous user!</string>
+    <string name="notice_prime_upgrade" tools:ignore="MissingTranslation">%1$s converted from a Prime sub to a sub %2$s!</string>
+    <string name="notice_raid" tools:ignore="MissingTranslation">%1$s is raiding with %2$s!</string>
+    <string name="notice_unraid" tools:ignore="MissingTranslation">The raid was canceled</string>
+    <string name="notice_bits_badge" tools:ignore="MissingTranslation">%1$s just earned a new %2$s Bits badge!</string>
+    <string name="notice_watch_streak" tools:ignore="MissingTranslation">%1$s watched %2$s in a row!</string>
+    <string name="notice_pay_forward_user" tools:ignore="MissingTranslation">%1$s is paying it forward with a gift sub to %2$s!</string>
+    <string name="notice_pay_forward_user_from" tools:ignore="MissingTranslation">%1$s is paying forward the gift they got from %3$s to %2$s!</string>
+    <string name="notice_pay_forward_community" tools:ignore="MissingTranslation">%1$s is paying it forward to the community!</string>
+    <string name="notice_pay_forward_community_from" tools:ignore="MissingTranslation">%1$s is paying forward the gift they got from %2$s to the community!</string>
+    <string name="notice_charity" tools:ignore="MissingTranslation">%1$s donated %2$s to %3$s!</string>
+    <string name="notice_new_chatter" tools:ignore="MissingTranslation">%1$s is new here. Say hello!</string>
+    <string name="notice_modiversary" tools:ignore="MissingTranslation">%1$s has been a moderator for %2$s!</string>
+    <string name="poll_label" tools:ignore="MissingTranslation">Poll</string>
+    <string name="poll_vote" tools:ignore="MissingTranslation">Vote</string>
+    <string name="poll_results" tools:ignore="MissingTranslation">Results</string>
+    <string name="poll_closes_in" tools:ignore="MissingTranslation">Poll ends in %1$s</string>
+    <string name="poll_ended" tools:ignore="MissingTranslation">Poll ended</string>
+    <string name="poll_leading" tools:ignore="MissingTranslation">%1$s · %2$d%%</string>
+    <string name="poll_your_vote" tools:ignore="MissingTranslation">Your vote: “%1$s”</string>
+    <string name="poll_vote_done" tools:ignore="MissingTranslation">Voted for “%1$s”</string>
+    <string name="poll_error" tools:ignore="MissingTranslation">Twitch didn’t accept the vote</string>
+    <string name="poll_error_closed" tools:ignore="MissingTranslation">The poll has already ended</string>
+    <string name="poll_error_in_progress" tools:ignore="MissingTranslation">The vote is still being processed</string>
+    <string name="poll_error_multiple" tools:ignore="MissingTranslation">You already voted for another choice</string>
+    <string name="poll_error_points" tools:ignore="MissingTranslation">Not enough points</string>
+    <string name="poll_error_bits" tools:ignore="MissingTranslation">Not enough Bits</string>
+    <string name="poll_error_tokens" tools:ignore="MissingTranslation">Your free vote is used. Extra votes cost points on twitch.tv</string>
+    <string name="poll_error_forbidden" tools:ignore="MissingTranslation">You can’t vote in this poll</string>
+    <string name="poll_error_self_bits" tools:ignore="MissingTranslation">You can’t vote with Bits in your own poll</string>
+    <string name="poll_unknown" tools:ignore="MissingTranslation">Could not tell whether the vote went through</string>
+    <string name="poll_total_votes" tools:ignore="MissingTranslation">Votes</string>
+    <string name="poll_extra_done" tools:ignore="MissingTranslation">%1$s more for “%2$s”</string>
+    <string name="poll_your_extra" tools:ignore="MissingTranslation">Extra votes: %1$s</string>
+    <string name="poll_vote_again" tools:ignore="MissingTranslation">Vote</string>
+    <string name="poll_extra_confirm" tools:ignore="MissingTranslation">Vote again:</string>
+    <string name="poll_points_default" tools:ignore="MissingTranslation">channel points</string>
+    <string name="poll_dont_show" tools:ignore="MissingTranslation">Don’t show again</string>
+    <string name="poll_confirm_ok" tools:ignore="MissingTranslation">OK</string>
+    <string name="chat_mode_on" tools:ignore="MissingTranslation">The chat is now in “%1$s” mode</string>
+    <string name="chat_mode_off" tools:ignore="MissingTranslation">“%1$s” mode is off</string>
+    <string name="chat_mode_subs" tools:ignore="MissingTranslation">Subscribers-only</string>
+    <string name="chat_mode_emote" tools:ignore="MissingTranslation">Emote-only</string>
+    <string name="chat_mode_unique" tools:ignore="MissingTranslation">Unique chat</string>
+    <string name="chat_mode_followers" tools:ignore="MissingTranslation">Followers-only</string>
+    <string name="chat_mode_followers_for" tools:ignore="MissingTranslation">Followers-only (%1$s)</string>
+    <string name="chat_mode_slow" tools:ignore="MissingTranslation">Slow</string>
+    <string name="chat_mode_slow_for" tools:ignore="MissingTranslation">Slow (%1$s)</string>
+    <string name="following_pinned" tools:ignore="MissingTranslation">Pinned</string>
+    <string name="following_all_live" tools:ignore="MissingTranslation">All live</string>
+    <string name="following_offline" tools:ignore="MissingTranslation">Offline</string>
+    <string name="pin_channel" tools:ignore="MissingTranslation">Pin %1$s</string>
+    <string name="unpin_channel" tools:ignore="MissingTranslation">Unpin %1$s</string>
+    <string name="retry" tools:ignore="MissingTranslation">Retry</string>
+    <string name="list_error_connection" tools:ignore="MissingTranslation">Can’t connect to Twitch</string>
+    <string name="list_error" tools:ignore="MissingTranslation">Couldn’t load the list</string>
+    <string name="chat_reconnecting" tools:ignore="MissingTranslation">Reconnecting to chat…</string>
+    <string name="chat_message_copied" tools:ignore="MissingTranslation">Message copied</string>
+    <string name="player_loudness" tools:ignore="MissingTranslation">Even out volume (quiet louder, loud quieter)</string>
+    <string name="player_loudness_on" tools:ignore="MissingTranslation">Even volume: on</string>
+    <string name="player_loudness_off" tools:ignore="MissingTranslation">Even volume: off</string>
+    <string name="streamer_panel_following" tools:ignore="MissingTranslation">Following</string>
+    <string name="play_pause" tools:ignore="MissingTranslation">Play / pause</string>
+    <string name="duration_hours_minutes" tools:ignore="MissingTranslation">%1$dh %2$dm</string>
+    <string name="duration_hours" tools:ignore="MissingTranslation">%1$sh</string>
+    <string name="duration_minutes" tools:ignore="MissingTranslation">%1$sm</string>
+    <string name="duration_seconds" tools:ignore="MissingTranslation">%1$ss</string>
 </resources>

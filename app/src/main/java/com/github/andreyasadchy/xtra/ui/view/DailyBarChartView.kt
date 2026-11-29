@@ -220,11 +220,5 @@ class DailyBarChartView @JvmOverloads constructor(
         }
     }
 
-    private fun scaleLabel(seconds: Long): String = when {
-        seconds < 60 -> String.format(Locale.getDefault(), "%ds", seconds)
-        seconds < 3600 && seconds % 60 == 0L -> String.format(Locale.getDefault(), "%dm", seconds / 60)
-        seconds < 3600 -> String.format(Locale.getDefault(), "%.1fm", seconds / 60f)
-        seconds % 3600 == 0L -> String.format(Locale.getDefault(), "%dh", seconds / 3600)
-        else -> String.format(Locale.getDefault(), "%.1fh", seconds / 3600f)
-    }
+    private fun scaleLabel(seconds: Long): String = com.github.andreyasadchy.xtra.util.DurationText.axis(context, seconds)
 }
