@@ -612,7 +612,7 @@ class SettingsActivity : AppCompatActivity() {
                 .setMessage(getString(R.string.about_thysttv_message, BuildConfig.VERSION_NAME))
                 .setPositiveButton(getString(android.R.string.ok), null)
                 .setNeutralButton(getString(R.string.view_on_github)) { _, _ ->
-                    openUpdateUrl("https://github.com/tzii/ThystTV", markChecked = false)
+                    openUpdateUrl(UpdateUtils.REPOSITORY_URL, markChecked = false)
                 }
                 .show()
         }

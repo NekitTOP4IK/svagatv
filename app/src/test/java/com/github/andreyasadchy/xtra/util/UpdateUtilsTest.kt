@@ -124,9 +124,19 @@ class UpdateUtilsTest {
     @Test
     fun `releases api url resolver converts latest endpoint to releases list`() {
         assertEquals(
-            "https://api.github.com/repos/tzii/ThystTV/releases",
-            UpdateUtils.resolveReleasesApiUrl("https://api.github.com/repos/tzii/ThystTV/releases/latest")
+            "https://api.github.com/repos/someone/fork/releases",
+            UpdateUtils.resolveReleasesApiUrl("https://api.github.com/repos/someone/fork/releases/latest")
         )
+    }
+
+    @Test
+    fun `saved ThystTV and placeholder sources move to SvagaTV releases`() {
+        assertEquals(
+            "https://api.github.com/repos/NekitTOP4IK/svagatv/releases/latest",
+            UpdateUtils.resolveReleaseApiUrl("https://api.github.com/repos/tzii/ThystTV/releases/latest")
+        )
+        assertEquals(UpdateUtils.DEFAULT_RELEASE_API_URL, UpdateUtils.resolveReleaseApiUrl("https://api.github.com/repos/olesha-entertainment/SvagaTV/releases/latest"))
+        assertEquals("https://api.github.com/repos/NekitTOP4IK/svagatv/releases", UpdateUtils.resolveReleasesApiUrl(null))
     }
 
     @Test

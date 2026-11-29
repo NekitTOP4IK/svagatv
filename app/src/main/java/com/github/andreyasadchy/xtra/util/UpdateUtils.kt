@@ -10,9 +10,17 @@ import kotlinx.serialization.json.jsonPrimitive
 
 object UpdateUtils {
 
-    const val DEFAULT_RELEASE_API_URL = "https://api.github.com/repos/olesha-entertainment/SvagaTV/releases/latest"
-    const val DEFAULT_RELEASES_API_URL = "https://api.github.com/repos/olesha-entertainment/SvagaTV/releases"
-    private const val LEGACY_XTRA_RELEASE_API_URL = "https://api.github.com/repos/crackededed/xtra/releases/tags/latest"
+    /** SvagaTV releases live in the maintainer's own repository. */
+    const val REPOSITORY_URL = "https://github.com/NekitTOP4IK/svagatv"
+    const val DEFAULT_RELEASE_API_URL = "https://api.github.com/repos/NekitTOP4IK/svagatv/releases/latest"
+    const val DEFAULT_RELEASES_API_URL = "https://api.github.com/repos/NekitTOP4IK/svagatv/releases"
+
+    /** Update sources of the projects this fork came from (and an earlier placeholder): never SvagaTV's. */
+    private val LEGACY_RELEASE_API_URLS = setOf(
+        "https://api.github.com/repos/crackededed/xtra/releases/tags/latest",
+        "https://api.github.com/repos/tzii/ThystTV/releases/latest",
+        "https://api.github.com/repos/olesha-entertainment/SvagaTV/releases/latest",
+    )
     private val markdownLink = Regex("""\[([^\]]+)]\(([^)]+)\)""")
     private val headingPrefix = Regex("""^#{1,6}\s+""")
     private val unorderedListPrefix = Regex("""^\s*[-*+]\s+""")
@@ -21,7 +29,7 @@ object UpdateUtils {
 
     fun resolveReleaseApiUrl(preferredUrl: String?): String {
         return preferredUrl
-            ?.takeIf { it.isNotBlank() && it != LEGACY_XTRA_RELEASE_API_URL }
+            ?.takeIf { it.isNotBlank() && LEGACY_RELEASE_API_URLS.none { legacy -> legacy.equals(it.trim(), ignoreCase = true) } }
             ?: DEFAULT_RELEASE_API_URL
     }
 
