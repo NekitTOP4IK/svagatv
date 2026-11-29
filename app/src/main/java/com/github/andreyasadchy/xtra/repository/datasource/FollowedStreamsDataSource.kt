@@ -18,6 +18,8 @@ class FollowedStreamsDataSource(
     private val enableIntegrity: Boolean,
     private val apiPref: List<String>,
     private val networkLibrary: String?,
+    /** Every loaded page of live streams; true for the first page (a fresh list). */
+    private val onPage: (first: Boolean, streams: List<Stream>) -> Unit = { _, _ -> },
 ) : PagingSource<Int, Stream>() {
     private var api: String? = null
     private var offset: String? = null
@@ -25,7 +27,7 @@ class FollowedStreamsDataSource(
     override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Stream> {
         return if (!offset.isNullOrBlank()) {
             try {
-                loadFromApi(api, params)
+                loadFromApi(api, params).also { (it as? LoadResult.Page)?.let { page -> onPage(false, page.data) } }
             } catch (e: Exception) {
                 LoadResult.Error(e)
             }
@@ -74,6 +76,7 @@ class FollowedStreamsDataSource(
                 }
             }
             list.sortByDescending { it.viewerCount }
+            onPage(true, list)
             LoadResult.Page(
                 data = list,
                 prevKey = null,

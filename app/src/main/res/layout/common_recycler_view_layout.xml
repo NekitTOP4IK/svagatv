@@ -35,20 +35,49 @@
 
     </com.github.andreyasadchy.xtra.ui.view.CustomSwipeRefreshLayout>
 
+    <!-- First load: placeholder rows instead of a spinner (after Frosty). -->
+    <com.github.andreyasadchy.xtra.ui.view.SkeletonListView
+        android:id="@+id/skeleton"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:visibility="gone"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- Empty or failed list: an icon and a centred line; on an error also Retry. -->
     <TextView
         android:id="@+id/nothingHere"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
+        android:drawablePadding="8dp"
+        android:gravity="center"
+        android:paddingHorizontal="24dp"
         android:text="@string/nothing_here"
-        android:textAppearance="?attr/textAppearanceBodyMedium"
-        android:textSize="20sp"
+        android:textAppearance="?attr/textAppearanceBodyLarge"
+        android:textColor="?android:attr/textColorSecondary"
         android:visibility="gone"
+        app:drawableTint="?android:attr/textColorSecondary"
+        app:drawableTopCompat="@drawable/ic_chat_toast_info"
+        app:layout_constraintVertical_chainStyle="packed"
         app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintBottom_toTopOf="@id/retryButton"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintLeft_toLeftOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintRight_toRightOf="parent" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/retryButton"
+        style="?attr/materialButtonOutlinedStyle"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:text="@string/retry"
+        android:visibility="gone"
+        app:cornerRadius="4dp"
+        app:layout_constraintTop_toBottomOf="@id/nothingHere"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintEnd_toEndOf="parent" />
 
     <com.google.android.material.floatingactionbutton.FloatingActionButton
         android:id="@+id/scrollTop"

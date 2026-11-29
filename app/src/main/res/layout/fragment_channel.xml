@@ -185,28 +185,65 @@
                             tools:text="1337499 viewers"
                             tools:visibility="visible" />
 
-                        <TextView
-                            android:id="@+id/uptime"
+                        <!-- Live dot and the ticking stream timer. -->
+                        <LinearLayout
+                            android:id="@+id/uptimeLayout"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:textAppearance="?attr/textAppearanceBodyMedium"
+                            android:clipChildren="false"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingStart="4dp"
                             android:visibility="gone"
-                            tools:text="8:21:33 uptime"
-                            tools:visibility="visible" />
+                            tools:visibility="visible">
+
+                            <!-- 22dp holds an 8dp dot and its pulsing ring. -->
+                            <com.github.andreyasadchy.xtra.ui.view.LiveIndicatorView
+                                android:layout_width="22dp"
+                                android:layout_height="22dp" />
+
+                            <TextView
+                                android:id="@+id/uptime"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFeatureSettings="tnum"
+                                android:textAppearance="?attr/textAppearanceBodyMedium"
+                                tools:text="8:21:33" />
+                        </LinearLayout>
                     </LinearLayout>
 
                 </androidx.constraintlayout.widget.ConstraintLayout>
 
-                <TextView
-                    android:id="@+id/lastBroadcast"
+                <!-- Offline: last broadcast and a compact player entry on one line. -->
+                <LinearLayout
+                    android:id="@+id/offlineRow"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="7dp"
-                    android:textAppearance="?attr/textAppearanceBodyMedium"
-                    android:textColor="?android:attr/textColorSecondary"
-                    android:visibility="gone"
-                    tools:text="Last broadcast %s"
-                    tools:visibility="visible" />
+                    android:layout_marginHorizontal="16dp"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginBottom="10dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/lastBroadcast"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="12dp"
+                        android:layout_weight="1"
+                        android:textAppearance="?attr/textAppearanceBodyMedium"
+                        android:textColor="?android:attr/textColorSecondary"
+                        android:visibility="gone"
+                        tools:text="Last broadcast %s"
+                        tools:visibility="visible" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/openPlayer"
+                        style="@style/OpenPlayerPill"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/open_player" />
+                </LinearLayout>
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/watchLive"
@@ -214,17 +251,10 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
+                    android:layout_marginBottom="10dp"
                     android:text="@string/watch_live"
                     android:visibility="gone"
                     tools:visibility="visible" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/openPlayer"
-                    style="@style/OpenPlayerPill"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:text="@string/open_player" />
 
             </LinearLayout>
 

@@ -316,10 +316,12 @@ internal class SpoilerShieldCards(private val adapter: RecyclerView.Adapter<*>) 
             it.isNotBlank() && !(subject.channelId.isNullOrBlank() && subject.channelLogin.isNullOrBlank())
         }
 
-    fun showActions(context: Context, subject: SpoilerSubject) {
+    /** Spoiler actions for [subject], after [extra] actions of the screen (such as pinning). */
+    fun showActions(context: Context, subject: SpoilerSubject, extra: List<Pair<String, () -> Unit>> = emptyList()) {
         val prefs = context.prefs()
         val rules = SpoilerShield.rules(prefs)
         val actions = buildList<Pair<String, () -> Unit>> {
+            addAll(extra)
             channelLabel(subject)?.let { channel ->
                 if (rules.protectsChannel(subject)) {
                     add(context.getString(R.string.spoiler_shield_stop_channel, channel) to {
@@ -357,7 +359,7 @@ internal class SpoilerShieldCards(private val adapter: RecyclerView.Adapter<*>) 
         }
         if (actions.isEmpty()) return
         context.getAlertDialogBuilder()
-            .setTitle(R.string.spoiler_shield)
+            .apply { if (extra.isEmpty()) setTitle(R.string.spoiler_shield) else setTitle(subject.channelName ?: subject.channelLogin) }
             .setItems(actions.map { it.first }.toTypedArray()) { _, which -> actions[which].second() }
             .setNegativeButton(android.R.string.cancel, null)
             .show()

@@ -179,6 +179,8 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a non-trivial pull reques
 
 ThystTV is based on [Xtra](https://github.com/crackededed/Xtra). The upstream project deserves major credit for the base client, architecture, and years of work that made this fork possible.
 
+Several viewing touches are adapted from [Frosty](https://github.com/tommyxchow/frosty) by Tommy Chow (AGPL-3.0), rewritten in Kotlin: the pulsing live dot and shared stream timer, pinned and offline sections on Following, loading placeholders, and in-chat notices.
+
 ## License
 
 ThystTV is licensed under the [GNU Affero General Public License v3.0](LICENSE).

@@ -28,6 +28,7 @@ import com.github.andreyasadchy.xtra.ui.channel.ChannelPagerFragmentDirections
 import com.github.andreyasadchy.xtra.ui.game.GameMediaFragmentDirections
 import com.github.andreyasadchy.xtra.ui.game.GamePagerFragmentDirections
 import com.github.andreyasadchy.xtra.ui.main.MainActivity
+import com.github.andreyasadchy.xtra.ui.view.UptimeTicker
 import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.TwitchApiHelper
 import com.github.andreyasadchy.xtra.util.prefs
@@ -92,7 +93,7 @@ class StreamsAdapter(
                         (fragment.activity as MainActivity).startStream(item)
                     }
                     val spoilerListener = View.OnLongClickListener {
-                        spoilerShield.showActions(context, item.spoilerSubject())
+                        spoilerShield.showActions(context, item.spoilerSubject(), (fragment as? StreamActionsHost)?.streamActions(item).orEmpty())
                         true
                     }
                     listOf(root, userImage, username, gameName).forEach { it.setOnLongClickListener(spoilerListener) }
@@ -192,17 +193,12 @@ class StreamsAdapter(
                     } else {
                         viewers.visibility = View.GONE
                     }
-                    if (context.prefs().getBoolean(C.UI_UPTIME, true) && item.createdAt != null) {
-                        val text = TwitchApiHelper.getUptime(startedAt = item.createdAt)
-                        if (text != null) {
-                            uptime.visibility = View.VISIBLE
-                            uptime.text = context.getString(R.string.uptime, text)
-                        } else {
-                            uptime.visibility = View.GONE
-                        }
-                    } else {
-                        uptime.visibility = View.GONE
-                    }
+                    // A live dot and a timer that ticks with every other one on screen.
+                    val startedAt = item.createdAt?.takeIf { context.prefs().getBoolean(C.UI_UPTIME, true) }
+                        ?.let { TwitchApiHelper.parseIso8601DateUTC(it) }
+                        ?.takeIf { it <= System.currentTimeMillis() + 60_000 }
+                    uptimeLayout.visibility = if (startedAt != null) View.VISIBLE else View.GONE
+                    UptimeTicker.bind(uptime, startedAt)
                     if (!item.tags.isNullOrEmpty() && context.prefs().getBoolean(C.UI_TAGS, true)) {
                         tagsLayout.removeAllViews()
                         tagsLayout.visibility = View.VISIBLE
@@ -217,6 +213,7 @@ class StreamsAdapter(
                                 endToEnd = tagsLayout.id
                             }
                             setWrapMode(Flow.WRAP_CHAIN)
+                            com.github.andreyasadchy.xtra.ui.view.TagChip.spaceOut(this)
                         }
                         tagsLayout.addView(tagsFlowLayout)
                         val ids = mutableListOf<Int>()
@@ -234,7 +231,7 @@ class StreamsAdapter(
                             }
                             text.setOnLongClickListener(spoilerListener)
                             val padding = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 5f, context.resources.displayMetrics).toInt()
-                            text.setPadding(padding, 0, padding, 0)
+                            com.github.andreyasadchy.xtra.ui.view.TagChip.style(text)
                             tagsLayout.addView(text)
                         }
                         tagsFlowLayout.referencedIds = ids.toIntArray()

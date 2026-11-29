@@ -791,6 +791,24 @@ live and replay on the default player at both a high and low quality.
 - [ ] Repeat local speed/quality, gestures, floating chat and system PiP. Cast is
   currently supported only by the default Media3 session backend.
 
+### Frosty-style viewing (live dot, Following sections, chat notices)
+
+- [ ] Stream cards (normal and compact), the channel header and the player overlay show
+  a pulsing red dot and a timer that ticks every second, all in step; it stops
+  animating with "Remove animations" on and when the card scrolls off.
+- [ ] Following > Live: long-press a card > Pin: the channel moves under "Pinned",
+  "All live" holds the rest; Unpin moves it back. Pins survive a restart.
+- [ ] "Offline" at the end opens on tap (chevron turns), lists followed channels that
+  are not live and loads more on scroll; closing it empties it.
+- [ ] First load shows placeholder rows; airplane mode shows "Can't connect to Twitch"
+  with Retry; an empty list shows the icon and "Nothing here". Coming back after 5+
+  minutes reloads Following.
+- [ ] Chat: scroll up while chat moves: the button reads "N new messages" and jumps
+  down; holding a finger on a line keeps it in place for a long press; copying a
+  message, a refused message (slow mode) and a reconnect show the notice at the top,
+  which hides after 5 s or on swipe up.
+- [ ] Shared chat session: lines from the other channel start with its avatar.
+
 ## Evidence
 
 Screenshots, videos, logs, or APK links:

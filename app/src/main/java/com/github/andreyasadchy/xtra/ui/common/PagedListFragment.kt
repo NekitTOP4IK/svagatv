@@ -10,6 +10,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.paging.LoadState
 import androidx.paging.PagingDataAdapter
 import androidx.recyclerview.widget.RecyclerView
+import com.github.andreyasadchy.xtra.R
 import com.github.andreyasadchy.xtra.databinding.CommonRecyclerViewLayoutBinding
 import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.TwitchApiHelper
@@ -65,11 +66,24 @@ abstract class PagedListFragment : BaseNetworkFragment(), IntegrityDialog.Callba
             viewLifecycleOwner.lifecycleScope.launch {
                 repeatOnLifecycle(Lifecycle.State.STARTED) {
                     pagingAdapter.loadStateFlow.collectLatest { loadState ->
-                        progressBar.isVisible = loadState.refresh is LoadState.Loading && pagingAdapter.itemCount == 0
+                        // First load: placeholder rows (after Frosty) instead of a spinner.
+                        skeleton.isVisible = loadState.refresh is LoadState.Loading && pagingAdapter.itemCount == 0
+                        progressBar.isVisible = false
                         if (enableSwipeRefresh) {
                             swipeRefresh.isRefreshing = loadState.refresh is LoadState.Loading && pagingAdapter.itemCount != 0
                         }
-                        nothingHere.isVisible = loadState.refresh !is LoadState.Loading && pagingAdapter.itemCount == 0
+                        val empty = loadState.refresh !is LoadState.Loading && pagingAdapter.itemCount == 0
+                        val error = (loadState.refresh as? LoadState.Error)?.error
+                        nothingHere.isVisible = empty
+                        nothingHere.setText(
+                            when {
+                                error == null -> R.string.nothing_here
+                                error is java.io.IOException -> R.string.list_error_connection
+                                else -> R.string.list_error
+                            }
+                        )
+                        retryButton.isVisible = empty && error != null
+                        retryButton.setOnClickListener { pagingAdapter.retry() }
                         if ((loadState.refresh as? LoadState.Error ?:
                             loadState.append as? LoadState.Error ?:
                             loadState.prepend as? LoadState.Error)?.error?.message == "failed integrity check" &&

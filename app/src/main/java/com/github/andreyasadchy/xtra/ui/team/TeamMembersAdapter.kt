@@ -161,17 +161,10 @@ class TeamMembersAdapter(
                         } else {
                             gameName.visibility = View.GONE
                         }
-                        if (context.prefs().getBoolean(C.UI_UPTIME, true) && item.createdAt != null) {
-                            val text = TwitchApiHelper.getUptime(startedAt = item.createdAt)
-                            if (text != null) {
-                                uptime.visibility = View.VISIBLE
-                                uptime.text = text
-                            } else {
-                                uptime.visibility = View.GONE
-                            }
-                        } else {
-                            uptime.visibility = View.GONE
-                        }
+                        val startedAt = item.createdAt?.takeIf { context.prefs().getBoolean(C.UI_UPTIME, true) }
+                            ?.let { TwitchApiHelper.parseIso8601DateUTC(it) }
+                        uptimeLayout.visibility = if (startedAt != null) View.VISIBLE else View.GONE
+                        com.github.andreyasadchy.xtra.ui.view.UptimeTicker.bind(uptime, startedAt)
                         if (!item.tags.isNullOrEmpty() && context.prefs().getBoolean(C.UI_TAGS, true)) {
                             tagsLayout.removeAllViews()
                             tagsLayout.visibility = View.VISIBLE
@@ -186,6 +179,7 @@ class TeamMembersAdapter(
                                     endToEnd = tagsLayout.id
                                 }
                                 setWrapMode(Flow.WRAP_CHAIN)
+                                com.github.andreyasadchy.xtra.ui.view.TagChip.spaceOut(this)
                             }
                             tagsLayout.addView(tagsFlowLayout)
                             val ids = mutableListOf<Int>()
@@ -203,7 +197,7 @@ class TeamMembersAdapter(
                                 }
                                 text.setOnLongClickListener(spoilerListener)
                                 val padding = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 5f, context.resources.displayMetrics).toInt()
-                                text.setPadding(padding, 0, padding, 0)
+                                com.github.andreyasadchy.xtra.ui.view.TagChip.style(text)
                                 tagsLayout.addView(text)
                             }
                             tagsFlowLayout.referencedIds = ids.toIntArray()
@@ -216,7 +210,8 @@ class TeamMembersAdapter(
                         title.visibility = View.GONE
                         spoilerReveal.visibility = View.GONE
                         gameName.visibility = View.GONE
-                        uptime.visibility = View.GONE
+                        uptimeLayout.visibility = View.GONE
+                        com.github.andreyasadchy.xtra.ui.view.UptimeTicker.bind(uptime, null)
                         tagsLayout.visibility = View.GONE
                     }
                 }

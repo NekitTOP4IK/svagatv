@@ -130,6 +130,7 @@ class GamesAdapter(
                                 endToEnd = tagsLayout.id
                             }
                             setWrapMode(Flow.WRAP_CHAIN)
+                            com.github.andreyasadchy.xtra.ui.view.TagChip.spaceOut(this)
                         }
                         tagsLayout.addView(tagsFlowLayout)
                         val ids = mutableListOf<Int>()
@@ -148,7 +149,7 @@ class GamesAdapter(
                                 }
                             }
                             val padding = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 5f, context.resources.displayMetrics).toInt()
-                            text.setPadding(padding, 0, padding, 0)
+                            com.github.andreyasadchy.xtra.ui.view.TagChip.style(text)
                             tagsLayout.addView(text)
                         }
                         tagsFlowLayout.referencedIds = ids.toIntArray()
