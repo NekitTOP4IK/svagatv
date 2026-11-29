@@ -7,7 +7,7 @@ Use this skill before publishing or finalizing a ThystTV release.
 - `AGENTS.md`
 - `docs/AGENT_MAP.md`
 - `docs/ROADMAP.md`
-- `docs/RELEASE_PROCESS.md`
+- `.github/workflows/release.yml`
 - `docs/TESTING.md`
 - `docs/MANUAL_QA.md`
 - `CHANGELOG.md`

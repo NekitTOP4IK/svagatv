@@ -126,8 +126,8 @@ jobs:
             exit 1
           fi
           mv "$(find app/build/outputs/apk/release -name '*.apk' -type f)" "$APK_PATH"
-          # The fingerprint of the maintainer's signing certificate, committed once
-          # (see docs/RELEASE_PROCESS.md). A release signed by any other key fails here.
+          # The fingerprint of the maintainer's signing certificate, committed once.
+          # A release signed by any other key fails here.
           EXPECTED_CERT_SHA256="$(tr -d '[:space:]:' < scripts/release/official-signing-certificate.sha256 | tr 'A-F' 'a-f')"
           if [[ ! "$EXPECTED_CERT_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
             echo "scripts/release/official-signing-certificate.sha256 must hold the SHA-256 of the SvagaTV signing certificate" >&2

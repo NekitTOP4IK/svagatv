@@ -13,10 +13,6 @@ ThystTV is viewer-first. Protect stable playback, fast VoD controls, floating ch
 Read:
 
 - `docs/ROADMAP.md`
-- `docs/release-notes/1.6.0.md`
-- `docs/release-notes/1.5.2.md`
-- `docs/release-notes/1.5.1.md`
-- `docs/release-notes/1.5.0.md`
 - `CHANGELOG.md`
 
 This source targets 1.6.0/code 18, based on published 1.5.2/code 17. It adds
@@ -27,8 +23,8 @@ Database version remains 36. Version 1.5.2 is the upgrade baseline for the exact
 signed-candidate QA; debug acceptance does not certify a signed release APK.
 Cast stays experimental and off by default. Authenticated TV sign-in and physical
 Cast/TV coverage retain their documented limitations. Keep player lifecycle and
-experimental Twitch sync work separate. Follow `RELEASE_PROCESS.md` for candidate
-verification, reviews, exact-APK approval and publication.
+experimental Twitch sync work separate. Releases are tag-driven; see the header
+of `.github/workflows/release.yml`.
 
 ## Contribution And Style Conventions
 
@@ -59,25 +55,21 @@ If more code-style rules are needed later, add `docs/CONVENTIONS.md` in a separa
 
 ### Release
 
-- Release process: `docs/RELEASE_PROCESS.md`
-- Release notes: `docs/release-notes/`
+- Release notes: `docs/release-notes/<version>.md` (required by the release workflow)
 - CI: `.github/workflows/ci.yml`
 - Debug APK workflow: `.github/workflows/debug-build.yml`
 - Release workflow: `.github/workflows/release.yml`
-- Release publishing: `.github/workflows/release.yml` (tag `v<version>` publishes; see `docs/RELEASE_PROCESS.md`)
+- Release publishing: `.github/workflows/release.yml` (tag `v<version>` publishes)
 
 ### Upstream Xtra Sync
 
 - Policy: `docs/UPSTREAM_SYNC.md`
 - Living ledger: `docs/UPSTREAM_SYNC_LEDGER.md`
-- 1.2 ledger: `docs/RELEASE_1_2_UPSTREAM_COMMITS.md`
 
 ### Visual And Repo Presentation
 
 - README: `README.md`
-- Screenshots: `docs/images/screenshots/`
-- Icon / branding assets: inspect `docs/images/` and launcher resources under `app/src/main/res/`
-- Website/docs site: inspect `docs/index.html` before editing
+- Icon / branding assets: `docs/images/brand/` and launcher resources under `app/src/main/res/`
 
 ## Work Classification
 

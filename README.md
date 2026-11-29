@@ -98,12 +98,11 @@ SvagaTV распространяется независимо и не связа
 .\gradlew.bat lintDebug          # проверка lint
 ```
 
-На Linux и macOS - то же самое через `./gradlew`. Подписанные релизы собирает GitHub Actions по тегу,
-см. [процесс выпуска](docs/RELEASE_PROCESS.md).
+На Linux и macOS - то же самое через `./gradlew`. Подписанные релизы собирает GitHub Actions по тегу
+`v<версия>`.
 
 ## Документация
 
-- [Процесс выпуска](docs/RELEASE_PROCESS.md)
 - [Тестирование](docs/TESTING.md)
 - [Ручная проверка](docs/MANUAL_QA.md)
 - [Плеер](docs/PLAYER.md)

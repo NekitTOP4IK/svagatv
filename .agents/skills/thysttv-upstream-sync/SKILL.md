@@ -7,7 +7,7 @@ Use this skill when comparing, cherry-picking, porting, or documenting upstream 
 - `AGENTS.md`
 - `docs/AGENT_MAP.md`
 - `docs/UPSTREAM_SYNC.md`
-- `docs/RELEASE_1_2_UPSTREAM_COMMITS.md`
+- `docs/UPSTREAM_SYNC_LEDGER.md`
 - `docs/TESTING.md`
 - `docs/MANUAL_QA.md`
 
@@ -52,7 +52,7 @@ Do not cherry-pick before producing this plan unless explicitly instructed.
 - Prefer manual minimal ports over broad cherry-picks.
 - Keep app id/version and ThystTV-specific behavior.
 - Do not mix upstream sync with unrelated release/site/player polish.
-- Update `docs/RELEASE_1_2_UPSTREAM_COMMITS.md` or a newer release ledger.
+- Update `docs/UPSTREAM_SYNC_LEDGER.md`.
 - Document accepted and deferred commits.
 
 ## Required Checks

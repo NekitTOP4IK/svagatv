@@ -39,7 +39,7 @@ on our side. This is the natural next channel for ThystTV.
 | No `android:debuggable` / `android:testOnly` flags | ✅ standard release build |
 | Self-updater must be strictly opt-in | ✅ `update_check_enabled` defaults to `false` |
 | Fastlane metadata in repo (short/full description, icon, screenshots) | ✅ as of this docs pass (en-US, ThystTV-specific) |
-| Per-release changelogs `fastlane/.../changelogs/<versionCode>.txt` | ✅ added for versionCode 10; must be committed **before tagging** each release |
+| Per-release changelogs `fastlane/.../changelogs/<versionCode>.txt` | ⚠️ none yet for SvagaTV; must be committed **before tagging** each release |
 | **APK size ≤ ~30 MB (rule of thumb)** | ⚠️ `ThystTV-1.2.0.apk` is **34.7 MB** — see below |
 | No trackers; non-free components tolerated only to a small degree | ⚠️ ships `play-services-cronet` + ML Kit (`language-id`, `translate`) — non-free, **not** trackers; would be flagged `NonFreeComp` |
 

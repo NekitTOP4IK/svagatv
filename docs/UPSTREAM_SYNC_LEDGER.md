@@ -2,9 +2,8 @@
 
 This is the living ledger for ThystTV's selective sync against upstream
 [`crackededed/Xtra`](https://github.com/crackededed/Xtra). The policy that governs these
-decisions lives in [`UPSTREAM_SYNC.md`](UPSTREAM_SYNC.md). The 1.2-cycle ledger
-([`RELEASE_1_2_UPSTREAM_COMMITS.md`](RELEASE_1_2_UPSTREAM_COMMITS.md)) is frozen history;
-new audits go here.
+decisions lives in [`UPSTREAM_SYNC.md`](UPSTREAM_SYNC.md). New audits go here;
+the frozen 1.2-cycle ledger is in git history.
 
 ## October 22, 2026: TV device-code sign-in adaptation
 
@@ -51,8 +50,7 @@ informs the early request updates and non-video resize behavior.
   and `96772030c7712581ad150c9b8b619c77a3527e50` ([October 20 recheck](#october-20-2026-crackededed-recheck))
 - **thiscallnet/Xtra:** `fbffe567381dfca9970860e2976ab0021c2602eb`
 - **Disposition:** bounded manual feature ports, unreleased; the configured local
-  Android build/test/lint gates passed. Hosted CI and device QA are separate gates. See [October intake](#october-4-2026-feature-intake-unreleased)
-  and [validation status](FEATURE_PORTS_VALIDATION.md).
+  Android build/test/lint gates passed. Hosted CI and device QA are separate gates. See [October intake](#october-4-2026-feature-intake-unreleased).
 
 ## September 25, 2026 audit
 
@@ -291,7 +289,7 @@ architecture. These entries supersede earlier deferrals only for the named scope
 | `a6dcee1856e2e85ada5304cb114bae31173e59e1` | Compact channel/team Markdown headings with corrected exclusive-end handling and standard/code/link/container preservation. |
 
 Quality-identity/bitrate, proxy, dependency, DI and playback-service migrations are
-not included. See RELEASE_1_3_REVIEW.md for the complete release review map.
+not included.
 
 ## October 4, 2026 feature intake (unreleased)
 
@@ -313,9 +311,8 @@ merge, Hilt removal, Media3 1.11.1 upgrade, Cronet rewrite, multiview, clipping,
 captioning or release/version change is included. Earlier quality deferrals are
 superseded only for the bounded scopes above.
 
-See [feature behavior and QA matrix](FEATURE_PORTS_2026_10.md). These changes are
-not a released APK. Local debug/release assembly, 743 configured tests and debug lint passed; see
-[validation results](FEATURE_PORTS_VALIDATION.md). No physical-device QA is claimed.
+These changes are
+not a released APK. Local debug/release assembly, 743 configured tests and debug lint passed. No physical-device QA is claimed.
 
 ## October 10, 2026 crackededed recheck
 

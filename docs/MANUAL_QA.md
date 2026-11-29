@@ -207,9 +207,8 @@ Required on the exact signed 1.5.0 candidate:
 
 ### Opus review corrections (required)
 
-The [correction handoff](OPUS_REVIEW_FIXES.md) records automated checks and the
-API 36.1 emulator's short/long outage and wide PiP observations. These do not mark
-the physical-device checklist below completed.
+Automated checks and emulator observations do not mark the physical-device checklist
+below completed.
 
 - [ ] With a service already running, change Cast off/on, close/reopen playback,
   connect/disconnect and switch live/VoD sources. Confirm one playing owner,
@@ -853,4 +852,4 @@ Screenshots, videos, logs, or APK links:
 - Process death requires a fresh explicit attempt; do not expect download resumption.
 - Test an exact signed 1.3 APK upgrading official 1.2.1, retaining data and migrating
   landscape display mode. Repeat the player, gestures, floating chat, Stats and launcher
-  matrix on that same candidate. See RELEASE_1_3_REVIEW.md and RELEASE_PROCESS.md.
+  matrix on that same candidate.

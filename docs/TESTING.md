@@ -2,29 +2,6 @@
 
 ## Minimum local checks before merge
 
-### Website-only changes
-
-The GitHub Pages site is plain HTML/CSS/JavaScript under `docs/`. For changes
-limited to this site and its documentation, use:
-
-```bash
-node --test docs/site.test.js
-node --check docs/script.js
-git diff --check
-python -m http.server 4173 --bind 127.0.0.1 --directory docs
-```
-
-Inspect `http://127.0.0.1:4173/` at phone, tablet, and laptop sizes in both themes.
-Check all four feature tabs, arrow/Home/End navigation, visible keyboard focus,
-the video dialog (Escape, close, focus restoration, playback pause on close),
-persisted theme/motion preferences, system reduced motion, 200% text, missing
-storage, and the readable no-JavaScript fallback. Native control-preview images
-link to their full-size originals. Verify download, APK verification, credit,
-license, and project links. Use `?theme=light` or `?theme=dark` for explicit theme
-previews. Assets and fonts are self-hosted; no app playback is simulated by the
-feature showcase. Android Gradle checks are required when Android files change,
-but are not part of a website-only verification pass.
-
 ### Android changes
 
 ```bash
@@ -51,10 +28,6 @@ check D-pad focus between the header controls and tab strip; avoid changing
 the Saved tab mode to forced scrollable solely to address phone text clipping.
 Also open a live channel profile at 200% and verify that its Watch live action
 clears the pinned tab row; check the profile again after returning to 100%.
-
-The October 22–23, 2026 signed-out Android emulator matrix, including 200%
-font scaling, landscape chat cycling, known gaps and evidence locations, is
-in [EMULATOR_QA_2026_10_22.md](EMULATOR_QA_2026_10_22.md).
 
 Android resource/layout regression tests use Robolectric with Android resources enabled.
 They run on API 28 with Conscrypt disabled (these tests do not perform networking; its
@@ -173,8 +146,7 @@ errors or skips) and lint (0 errors / 331 existing warnings). Existing committed
 profiles were consumed and packaged nonempty. The original feature stack's
 strict startup/Stats capture passed both journeys (two timing-only tests filtered
 out); corrections did not change dependencies or those journeys. App ID, version
-and minSdk remain unchanged. See [the correction handoff](OPUS_REVIEW_FIXES.md)
-for exact profile/APK metadata and the remaining hardware gaps.
+and minSdk remain unchanged.
 
 ### Bounded live recovery
 
@@ -207,7 +179,7 @@ wait before one bounded network-return episode resumed playback. Both reached
 over 30s continuous healthy playback; raw traces, actual frames and timings are
 retained in ignored artifacts. Earlier runs where video recovered but chat did
 not, and the final build's startup-buffering interruption, remain separate evidence.
-See [the correction handoff](OPUS_REVIEW_FIXES.md). Physical recovery and frame
+Physical recovery and frame
 retention still require the matrix in `MANUAL_QA.md`.
 
 ### Optional PiP chat
@@ -498,7 +470,7 @@ the platform's double-tap timing or actual playback.
 ```bash
 python3 scripts/check-updater-contracts.py
 bash scripts/check-updater-core.sh
-node --test docs/site.test.js .github/workflows/release.test.mjs scripts/release/*.test.mjs
+node --test .github/workflows/release.test.mjs scripts/release/*.test.mjs
 ./gradlew test lintDebug assembleDebug assembleRelease
 ```
 
@@ -515,6 +487,5 @@ version match, keystore cleanup, package and certificate verification, and the p
 assets (`SvagaTV-<version>.apk`, its checksum, the stable `SvagaTV.apk`).
 
 Use the existing developer debug key for upgrades on a development device. An
-unsigned release assembly is not an official candidate. See
-[the 1.3 review guide](RELEASE_1_3_REVIEW.md) for validation and remaining checks,
-and [RELEASE_PROCESS.md](RELEASE_PROCESS.md) for signing and publishing.
+unsigned release assembly is not an official candidate. Signing and publishing run in
+`.github/workflows/release.yml`.

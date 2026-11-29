@@ -6,7 +6,6 @@ Use this skill for README, screenshots, banners, website/landing page, icon/back
 
 - `AGENTS.md`
 - `docs/AGENT_MAP.md`
-- `docs/VISUAL_IDENTITY.md`
 - `README.md`
 - relevant website/docs-site files
 - relevant image asset directories

@@ -27,9 +27,8 @@ Before non-trivial work, read:
 Task-specific docs:
 
 - Player/lifecycle changes: `docs/PLAYER.md`
-- Release/version/workflow changes: `docs/RELEASE_PROCESS.md`
-- Upstream Xtra sync: `docs/UPSTREAM_SYNC.md` and `docs/RELEASE_1_2_UPSTREAM_COMMITS.md`
-- Visual/README/site work: `docs/VISUAL_IDENTITY.md`
+- Release/version/workflow changes: `.github/workflows/release.yml` (its header comment)
+- Upstream Xtra sync: `docs/UPSTREAM_SYNC.md` and `docs/UPSTREAM_SYNC_LEDGER.md`
 
 ## Build And Test Commands
 
