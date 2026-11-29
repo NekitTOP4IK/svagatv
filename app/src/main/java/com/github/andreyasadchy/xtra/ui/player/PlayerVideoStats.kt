@@ -15,9 +15,11 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import com.github.andreyasadchy.xtra.R
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -171,6 +173,7 @@ internal class PlayerVideoStats(
         return null
     }
 
+    @OptIn(UnstableApi::class)
     private fun bitrate(format: Format): String? {
         val bps = listOf(format.averageBitrate, format.bitrate, format.peakBitrate).firstOrNull { it > 0 } ?: return null
         return context.getString(R.string.video_stats_kbps, (bps / 1000f).roundToInt())
