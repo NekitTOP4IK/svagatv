@@ -8,7 +8,7 @@ import android.view.ViewGroup
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnLayout
-import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.ui.AppBarConfiguration
@@ -179,9 +179,8 @@ class FollowPagerFragment : Fragment(), Scrollable, FragmentHost {
             }.also { it.attach() }
             ViewCompat.setOnApplyWindowInsetsListener(view) { _, windowInsets ->
                 val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-                toolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                    topMargin = insets.top
-                }
+                // Below the status bar and beside the camera cutout even when the toolbar scrolls away.
+                view.updatePadding(left = insets.left, top = insets.top, right = insets.right)
                 windowInsets
             }
         }

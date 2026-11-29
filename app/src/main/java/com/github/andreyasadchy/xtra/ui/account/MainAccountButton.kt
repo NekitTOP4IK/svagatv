@@ -3,9 +3,13 @@ package com.github.andreyasadchy.xtra.ui.account
 import android.graphics.drawable.Drawable
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.navigation.NavController
+import androidx.navigation.fragment.findNavController
 import coil3.asDrawable
 import coil3.imageLoader
 import coil3.request.ImageRequest
@@ -51,7 +55,11 @@ object MainAccountButton {
         }
         var loadedUrl: String? = null
         var loadedAvatar: Drawable? = null
+        var shownAvatar: Drawable? = null
+        var shownConnected = false
         fun show(avatar: Drawable?, connected: Boolean) {
+            shownAvatar = avatar
+            shownConnected = connected
             val base = avatar ?: ContextCompat.getDrawable(toolbar.context, R.drawable.ic_account_placeholder) ?: return
             toolbar.navigationIcon = AccountAvatarDrawable(base, connected, sizePx)
             toolbar.navigationContentDescription = fragment.getString(
@@ -59,6 +67,18 @@ object MainAccountButton {
             )
         }
         show(null, connected = false)
+        // setupWithNavController clears the navigation icon of a top-level screen on every
+        // destination change (a dialog closing, a tab switch while this view is still alive),
+        // which left the toolbar without the avatar until the screen was recreated.
+        val navController = fragment.findNavController()
+        val ownDestination = navController.currentDestination?.id
+        val restore = NavController.OnDestinationChangedListener { _, destination, _ ->
+            if (destination.id == ownDestination) show(shownAvatar, shownConnected)
+        }
+        navController.addOnDestinationChangedListener(restore)
+        fragment.viewLifecycleOwner.lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onDestroy(owner: LifecycleOwner) = navController.removeOnDestinationChangedListener(restore)
+        })
         profile.refresh()
         fragment.viewLifecycleOwner.lifecycleScope.launch {
             fragment.viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {

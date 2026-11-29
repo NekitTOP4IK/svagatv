@@ -71,14 +71,27 @@ class AccountSheet : BottomSheetDialogFragment() {
 
         column.addView(sectionTitle(getString(R.string.account_section_twitch)))
         column.addView(card {
+            // Avatar and name together open the viewer's own Twitch channel page.
+            val profile = LinearLayout(requireContext()).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                if (account != null) {
+                    contentDescription = account.displayName ?: account.login
+                    setBackgroundResource(TypedValue().also {
+                        context.theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true)
+                    }.resourceId)
+                    setOnClickListener { openOwnChannel(account) }
+                }
+            }
             val avatar = ImageView(requireContext())
             if (account?.avatarUrl != null) SvagaHubUi.loadImage(avatar, account.avatarUrl, circle = true)
             else avatar.setImageResource(R.drawable.ic_account_placeholder)
-            addView(avatar, LinearLayout.LayoutParams(dp(48), dp(48)))
-            addView(texts(
+            profile.addView(avatar, LinearLayout.LayoutParams(dp(48), dp(48)))
+            profile.addView(texts(
                 title = account?.let { it.displayName ?: it.login } ?: getString(R.string.account_twitch_signed_out),
                 subtitle = account?.let { "@${it.login}" } ?: getString(R.string.account_twitch_signed_out_hint),
             ), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(profile, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(button(getString(if (account != null) R.string.log_out else R.string.log_in), outlined = account != null) {
                 if (account != null) confirmTwitchLogout(account) else twitchLogin()
             })
@@ -137,6 +150,12 @@ class AccountSheet : BottomSheetDialogFragment() {
             gravity = Gravity.END
             topMargin = dp(12)
         })
+    }
+
+    private fun openOwnChannel(account: TwitchAccount) {
+        val activity = activity as? MainActivity ?: return
+        activity.openChannel(account.userId, account.login, account.displayName, account.avatarUrl)
+        dismiss()
     }
 
     private fun twitchLogin() {

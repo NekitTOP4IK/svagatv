@@ -21,6 +21,7 @@ import androidx.core.view.isVisible
 import androidx.core.view.marginBottom
 import androidx.core.view.marginTop
 import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -518,11 +519,12 @@ class ChannelPagerFragment : BaseNetworkFragment(), Scrollable, FragmentHost, In
                     else -> getString(R.string.videos)
                 }
             }.attach()
-            ViewCompat.setOnApplyWindowInsetsListener(view) { _, windowInsets ->
+            // The whole page sits below the status bar and beside the camera cutout. A margin on
+            // the header alone was not enough: on the Chat tab the header scrolls away and the
+            // chat slid under the status bar and the front camera.
+            ViewCompat.setOnApplyWindowInsetsListener(view) { root, windowInsets ->
                 val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-                collapsingToolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                    topMargin = insets.top
-                }
+                root.updatePadding(left = insets.left, top = insets.top, right = insets.right)
                 windowInsets
             }
         }
@@ -593,7 +595,7 @@ class ChannelPagerFragment : BaseNetworkFragment(), Scrollable, FragmentHost, In
                 // Live: the red pill replaces the neutral Open player entry
                 // and doubles as the live indicator.
                 watchLive.visibility = View.VISIBLE
-                openPlayer.visibility = View.GONE
+                offlineRow.visibility = View.GONE
                 watchLive.setOnClickListener { activity.startStream(stream) }
             }
             stream?.channelImage.let {
@@ -684,17 +686,15 @@ class ChannelPagerFragment : BaseNetworkFragment(), Scrollable, FragmentHost, In
                 viewers.visibility = View.GONE
             }
             if (requireContext().prefs().getBoolean(C.UI_UPTIME, true)) {
-                if (stream?.createdAt != null) {
-                    TwitchApiHelper.getUptime(stream.createdAt).let {
-                        if (it != null) {
-                            streamLayout.visibility = View.VISIBLE
-                            uptime.visibility = View.VISIBLE
-                            uptime.text = getString(R.string.uptime, it)
-                        } else {
-                            uptime.visibility = View.GONE
-                        }
-                    }
+                // Live dot and a timer that keeps ticking while the page is open.
+                val startedAt = stream?.createdAt?.let { TwitchApiHelper.parseIso8601DateUTC(it) }
+                if (startedAt != null) {
+                    streamLayout.visibility = View.VISIBLE
+                    uptimeLayout.visibility = View.VISIBLE
+                } else {
+                    uptimeLayout.visibility = View.GONE
                 }
+                com.github.andreyasadchy.xtra.ui.view.UptimeTicker.bind(uptime, startedAt)
             }
         }
     }

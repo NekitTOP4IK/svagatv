@@ -19,7 +19,7 @@ import androidx.core.view.doOnLayout
 import androidx.core.view.isVisible
 import androidx.core.view.marginBottom
 import androidx.core.view.marginTop
-import androidx.core.view.updateLayoutParams
+import androidx.core.view.updatePadding
 import androidx.core.widget.TextViewCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
@@ -315,9 +315,8 @@ class GamePagerFragment : BaseNetworkFragment(), Scrollable, FragmentHost, Integ
             }.attach()
             ViewCompat.setOnApplyWindowInsetsListener(view) { _, windowInsets ->
                 val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
-                collapsingToolbar.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                    topMargin = insets.top
-                }
+                // Below the status bar and beside the camera cutout even when the toolbar scrolls away.
+                view.updatePadding(left = insets.left, top = insets.top, right = insets.right)
                 windowInsets
             }
         }
@@ -427,6 +426,7 @@ class GamePagerFragment : BaseNetworkFragment(), Scrollable, FragmentHost, Integ
                         endToEnd = tagsLayout.id
                     }
                     setWrapMode(Flow.WRAP_CHAIN)
+                    com.github.andreyasadchy.xtra.ui.view.TagChip.spaceOut(this)
                 }
                 tagsLayout.addView(tagsFlowLayout)
                 val ids = mutableListOf<Int>()
@@ -449,7 +449,7 @@ class GamePagerFragment : BaseNetworkFragment(), Scrollable, FragmentHost, Integ
                         }
                     }
                     val padding = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 5f, resources.displayMetrics).toInt()
-                    text.setPadding(padding, 0, padding, 0)
+                    com.github.andreyasadchy.xtra.ui.view.TagChip.style(text)
                     tagsLayout.addView(text)
                 }
                 tagsFlowLayout.referencedIds = ids.toIntArray()
