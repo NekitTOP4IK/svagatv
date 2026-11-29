@@ -114,6 +114,8 @@ object C {
     const val UI_THEME_MATERIAL3 = "ui_theme_material3"
     const val PLAYER_DOUBLETAP = "player_doubletap"
     const val PLAYER_PAUSE = "player_pause"
+    /** "Video stats" card over the player, kept on until the viewer hides it. */
+    const val PLAYER_VIDEO_STATS = "player_video_stats"
     const val PLAYER_MINIMIZE = "player_minimize"
     const val PLAYER_DOWNLOAD = "player_download"
     const val PLAYER_FOLLOW = "player_follow"

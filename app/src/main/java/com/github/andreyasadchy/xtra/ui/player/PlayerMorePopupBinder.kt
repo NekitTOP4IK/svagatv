@@ -150,6 +150,11 @@ internal class PlayerMorePopupBinder(
                 menuReloadEmotes.visibility = View.VISIBLE
                 menuReloadEmotes.setOnClickListener { dismissThen(fragment::reloadEmotes) }
             }
+            if (fragment.debugPlayer() != null) {
+                menuVideoStats.visibility = View.VISIBLE
+                menuVideoStats.text = context.getString(if (fragment.isVideoStatsShown()) R.string.hide_video_stats else R.string.video_stats)
+                menuVideoStats.setOnClickListener { dismissThen(fragment::toggleVideoStats) }
+            }
             if (DevTools.isAvailable) {
                 menuDebugPanel.visibility = View.VISIBLE
                 menuDebugPanel.setOnClickListener { dismissThen(fragment::toggleDebugPanel) }
@@ -287,7 +292,7 @@ internal class PlayerMorePopupBinder(
             chatGroupHeader.isVisible =
                 listOf(menuChatBar, menuChatToggle, menuTranslateAll, menuReloadEmotes, menuChatDisconnect).any { it.isVisible }
             playbackGroupHeader.isVisible =
-                listOf(menuVolume, menuSubtitles, menuDisplayMode, menuMediaPlaylistTags, menuMultivariantPlaylistTags, menuDebugPanel).any { it.isVisible }
+                listOf(menuVolume, menuSubtitles, menuDisplayMode, menuMediaPlaylistTags, menuMultivariantPlaylistTags, menuVideoStats, menuDebugPanel).any { it.isVisible }
             helpGroupHeader.isVisible = menuGestureGuide.isVisible
         }
     }
@@ -349,6 +354,7 @@ internal class PlayerMorePopupBinder(
             menuDisplayMode,
             menuMediaPlaylistTags,
             menuMultivariantPlaylistTags,
+            menuVideoStats,
             menuDebugPanel,
             menuGestureGuide,
         )

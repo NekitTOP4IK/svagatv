@@ -479,6 +479,16 @@
     <string name="show_media_playlist_tags">Показать метки плейлиста медиа</string>
     <string name="show_multivariant_playlist_tags">Показать многовариантные метки плейлиста</string>
     <string name="player_debug_panel">Отладка</string>
+    <string name="video_stats">Статистика видео</string>
+    <string name="hide_video_stats">Скрыть статистику видео</string>
+    <string name="video_stats_latency">Задержка до трансляции</string>
+    <string name="video_stats_resolution">Разрешение</string>
+    <string name="video_stats_fps">Частота кадров</string>
+    <string name="video_stats_bitrate">Битрейт</string>
+    <string name="video_stats_codecs">Кодеки</string>
+    <string name="video_stats_buffer">Буфер</string>
+    <string name="video_stats_seconds">%1$s с</string>
+    <string name="video_stats_kbps">%1$d кбит/с</string>
     <string name="use_gamepager">Вкладки на странице игр</string>
     <string name="disable_background_video">Не рисовать видео в фоновом режиме</string>
     <string name="use_background_audio_track">Играть только дорожку аудио в фоновом режиме</string>

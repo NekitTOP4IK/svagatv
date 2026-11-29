@@ -504,6 +504,16 @@
     <string name="show_media_playlist_tags">Show media playlist tags</string>
     <string name="show_multivariant_playlist_tags">Show multivariant playlist tags</string>
     <string name="player_debug_panel" tools:ignore="MissingTranslation">Debug panel</string>
+    <string name="video_stats">Video stats</string>
+    <string name="hide_video_stats">Hide video stats</string>
+    <string name="video_stats_latency">Latency to broadcaster</string>
+    <string name="video_stats_resolution">Resolution</string>
+    <string name="video_stats_fps">Frame rate</string>
+    <string name="video_stats_bitrate">Bitrate</string>
+    <string name="video_stats_codecs">Codecs</string>
+    <string name="video_stats_buffer">Buffer</string>
+    <string name="video_stats_seconds">%1$s s</string>
+    <string name="video_stats_kbps">%1$d kbps</string>
     <string name="use_gamepager">Use tabs for \"Games\" page</string>
     <string name="disable_background_video">Disable video rendering in the background</string>
     <string name="use_background_audio_track">Switch to audio-only track in the background</string>

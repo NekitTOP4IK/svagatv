@@ -1384,6 +1384,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         watchLiveRewindCatchUp()
         watchClipCreation()
         watchFoldPosture()
+        if (requireContext().prefs().getBoolean(C.PLAYER_VIDEO_STATS, false)) view.post { showVideoStats() }
         with(binding) {
             viewLifecycleOwner.lifecycleScope.launch {
                 repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -4717,6 +4718,39 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
         }
     }
 
+    private var videoStats: PlayerVideoStats? = null
+
+    fun isVideoStatsShown() = videoStats != null
+
+    /** Twitch-like "Video stats" over the player; the choice is remembered until hidden again. */
+    fun toggleVideoStats() {
+        val show = videoStats == null
+        context?.prefs()?.edit { putBoolean(C.PLAYER_VIDEO_STATS, show) }
+        if (show) showVideoStats() else hideVideoStats()
+    }
+
+    private fun showVideoStats() {
+        if (videoStats != null) return
+        val b = _binding ?: return
+        videoStats = PlayerVideoStats(
+            host = b.playerLayout,
+            player = ::debugPlayer,
+            canShow = {
+                isMaximized && !isRemotePlayback() &&
+                    !(Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && activity?.isInPictureInPictureMode == true)
+            },
+            onClosed = {
+                videoStats = null
+                context?.prefs()?.edit { putBoolean(C.PLAYER_VIDEO_STATS, false) }
+            },
+        ).also { it.show() }
+    }
+
+    private fun hideVideoStats() {
+        videoStats?.dismiss()
+        videoStats = null
+    }
+
     private var debugPanel: PlayerDebugPanel? = null
 
     /** Debug builds only: floating diagnostics over the player. */
@@ -4772,6 +4806,7 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     }
 
     override fun onDestroyView() {
+        hideVideoStats()
         debugPanel?.dismiss()
         debugPanel = null
         presentationPreferenceListener?.let { context?.prefs()?.unregisterOnSharedPreferenceChangeListener(it) }

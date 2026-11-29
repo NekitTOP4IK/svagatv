@@ -809,6 +809,19 @@ live and replay on the default player at both a high and low quality.
   which hides after 5 s or on swipe up.
 - [ ] Shared chat session: lines from the other channel start with its avatar.
 
+### Video stats (latency to the broadcaster)
+
+- [ ] Player > More > "Video stats" on a live stream: a dark card top left shows
+  "Latency to broadcaster" first, updated every second, close to the value Twitch shows
+  for the same stream. Rewinding the stream raises it; "Go live" brings it back down.
+- [ ] Portrait player: the card sits between the top and bottom control bars and shows
+  only the rows that fit; landscape full screen shows all of them. Nothing overlaps the
+  bottom bar at 200% text.
+- [ ] Minimize the player, enter PiP and cast: the card hides, and comes back on restore.
+- [ ] Taps on the card reach the player (controls toggle); only ✕ closes it. The choice
+  survives closing and reopening a stream; "Hide video stats" in More turns it off.
+- [ ] VoD: no latency row; with the system MediaPlayer the menu item is absent.
+
 ## Evidence
 
 Screenshots, videos, logs, or APK links:
