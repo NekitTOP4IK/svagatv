@@ -516,6 +516,17 @@ Human QA completed:
   with an `Accept-Language` header so names arrive in the app language;
   shown only when the stream has labels. Style rule: rectangles with 3-6px
   corners, no pills, everywhere in the new UI.
+- 2026-11-27: Portrait live controls follow Twitch (counts bottom start,
+  actions bottom end, clip on top; `PlayerLiveRewindControls`). Pause shows on
+  livestreams by default (`player_pause` now defaults on). Account sheet: the
+  Twitch avatar/name opens the viewer's own channel. Server image presets
+  (`background: url(...avif) ... text`, 7TV-paint style) were dropped by the
+  CSS parser, together with their glow and outline; they now parse to an
+  image paint drawn by `SvagaImageNameSpan` (image clipped to the glyphs over
+  the drop-shadows, no background masking) in chat, the hub editor and
+  previews, plus an `AvifDecoder` for Coil on Android 12+. Not verified on a
+  device yet: whether animated AVIF animates there or shows its first frame.
+  Repeating gradients with px stops (striped presets) still spread evenly.
 
 ## Decisions
 
