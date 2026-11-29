@@ -64,6 +64,9 @@ Thumbs.db
 .gradle-user/
 .kotlin/
 .superpowers/
+docs/superpowers/
+# Agent ExecPlans stay local (see .agent/PLANS.md)
+.agent/plans/
 
 ### Fastlane local artifacts
 fastlane/report.xml
