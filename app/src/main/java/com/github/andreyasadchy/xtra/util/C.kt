@@ -116,6 +116,7 @@ object C {
     const val PLAYER_PAUSE = "player_pause"
     /** "Video stats" card over the player, kept on until the viewer hides it. */
     const val PLAYER_VIDEO_STATS = "player_video_stats"
+    const val BETA_WELCOME_SHOWN = "beta_welcome_shown"
     const val PLAYER_MINIMIZE = "player_minimize"
     const val PLAYER_DOWNLOAD = "player_download"
     const val PLAYER_FOLLOW = "player_follow"

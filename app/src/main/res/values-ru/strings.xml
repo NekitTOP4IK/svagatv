@@ -479,6 +479,9 @@
     <string name="show_media_playlist_tags">Показать метки плейлиста медиа</string>
     <string name="show_multivariant_playlist_tags">Показать многовариантные метки плейлиста</string>
     <string name="player_debug_panel">Отладка</string>
+    <string name="beta_welcome_title">Добро пожаловать!</string>
+    <string name="beta_welcome_message">Спасибо за участие в бета-тестировании SvagaTV! Разработка всё ещё в процессе, и ты можешь ей помочь!&lt;br&gt;&lt;br&gt;Нашёл ошибку? Напиши о ней в &lt;a href=\"https://github.com/NekitTOP4IK/svagatv/issues\"&gt;Issues на GitHub&lt;/a&gt; - будет исправлено в следующем обновлении.&lt;br&gt;&lt;br&gt;Есть предложение? С радостью! Оставить его ты можешь в &lt;a href=\"https://svagaplus.com/viewer/suggestions\"&gt;Центре Зрителя&lt;/a&gt;.&lt;br&gt;&lt;br&gt;Перекачивать APK не нужно - проверка обновлений включена по умолчанию, а обновления приходят прямо сюда.</string>
+    <string name="beta_welcome_ok">Я всё понял</string>
     <string name="video_stats">Статистика видео</string>
     <string name="hide_video_stats">Скрыть статистику видео</string>
     <string name="video_stats_latency">Задержка до трансляции</string>

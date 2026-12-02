@@ -821,6 +821,14 @@ live and replay on the default player at both a high and low quality.
   survives closing and reopening a stream; "Hide video stats" in More turns it off.
 - [ ] VoD: no latency row; with the system MediaPlayer the menu item is absent.
 
+### Beta welcome dialog
+
+- [ ] Fresh install (or cleared data): the "Welcome!" beta dialog appears once
+  on the first launch. Both links open in the browser (Issues, Svaga+ viewer hub).
+- [ ] "Got it" ("Я всё понял") or tapping outside closes it, and it never comes back after a restart.
+  Rotating while it is open keeps a single dialog.
+- [ ] Force-stop the app while it is open: it shows again on the next launch.
+
 ## Evidence
 
 Screenshots, videos, logs, or APK links:

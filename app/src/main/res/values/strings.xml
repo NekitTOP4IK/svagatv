@@ -504,6 +504,9 @@
     <string name="show_media_playlist_tags">Show media playlist tags</string>
     <string name="show_multivariant_playlist_tags">Show multivariant playlist tags</string>
     <string name="player_debug_panel" tools:ignore="MissingTranslation">Debug panel</string>
+    <string name="beta_welcome_title" tools:ignore="MissingTranslation">Welcome!</string>
+    <string name="beta_welcome_message" tools:ignore="MissingTranslation">Thanks for taking part in the SvagaTV beta! Development is still in progress, and you can help!&lt;br&gt;&lt;br&gt;Found a bug? Report it in &lt;a href=\"https://github.com/NekitTOP4IK/svagatv/issues\"&gt;Issues on GitHub&lt;/a&gt; and it will be fixed in the next update.&lt;br&gt;&lt;br&gt;Have a suggestion? Great! You can leave it in the &lt;a href=\"https://svagaplus.com/viewer/suggestions\"&gt;Viewer Hub&lt;/a&gt;.&lt;br&gt;&lt;br&gt;No need to download the APK again: the update check is on by default, and updates arrive right here.</string>
+    <string name="beta_welcome_ok" tools:ignore="MissingTranslation">Got it</string>
     <string name="video_stats" tools:ignore="MissingTranslation">Video stats</string>
     <string name="hide_video_stats" tools:ignore="MissingTranslation">Hide video stats</string>
     <string name="video_stats_latency" tools:ignore="MissingTranslation">Latency to broadcaster</string>
