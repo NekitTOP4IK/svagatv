@@ -12,7 +12,6 @@ Use this skill before publishing or finalizing a ThystTV release.
 - `docs/MANUAL_QA.md`
 - `CHANGELOG.md`
 - `.github/workflows/ci.yml`
-- `.github/workflows/debug-build.yml`
 - `.github/workflows/release.yml`
 - `app/build.gradle.kts`
 

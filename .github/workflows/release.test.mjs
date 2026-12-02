@@ -4,12 +4,10 @@ import test from "node:test";
 
 const buildGradle = fs.readFileSync("app/build.gradle.kts", "utf8");
 const ciWorkflow = fs.readFileSync(".github/workflows/ci.yml", "utf8");
-const debugWorkflow = fs.readFileSync(".github/workflows/debug-build.yml", "utf8");
 const workflow = fs.readFileSync(".github/workflows/release.yml", "utf8");
 const workflows = [
   ["release", workflow],
   ["CI", ciWorkflow],
-  ["debug build", debugWorkflow],
 ];
 const permittedActions = new Set([
   "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",

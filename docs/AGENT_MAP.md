@@ -59,7 +59,6 @@ If more code-style rules are needed later, add `docs/CONVENTIONS.md` in a separa
 - Dev build (`assembleDev`, `.dev` app ID): `BuildConfig.UPDATES_ENABLED` is false, so it never checks or offers release updates
 - Branches: `dev` for daily work (no CI), `beta` for finished updates and pre-releases, `main` for stable releases. Merge `dev` -> `beta` -> `main` locally, no PRs
 - CI: `.github/workflows/ci.yml` (pushes and PRs to `beta` and `main`)
-- Debug APK workflow: `.github/workflows/debug-build.yml`
 - Release workflow: `.github/workflows/release.yml`
 - Release publishing: `.github/workflows/release.yml` (tag `v<version>` publishes)
 
