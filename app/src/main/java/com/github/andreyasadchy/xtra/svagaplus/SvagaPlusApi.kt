@@ -6,6 +6,7 @@ import android.util.Log
 import com.github.andreyasadchy.xtra.devtools.DevTools
 import com.github.andreyasadchy.xtra.util.prefs
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -280,7 +281,10 @@ class SvagaPlusApi @Inject constructor(
                     enabled = true,
                 ) to res.code
             }
-        } catch (_: Exception) {
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("SvagaPlusApi", "fetchSocialRating failed for $channel/$viewer", e)
             null to 0
         }
     }
@@ -290,11 +294,13 @@ class SvagaPlusApi @Inject constructor(
         targetLogin: String,
         value: Int,
         token: String,
+        targetTwitchId: String? = null,
     ): SvagaVoteResult = withContext(Dispatchers.IO) {
         val voteVal = if (value >= 0) 1 else -1
         val channel = encodeSegment(channelLogin.trim().lowercase())
         val bodyJson = buildJsonObject {
             put("target_login", targetLogin.trim().lowercase())
+            targetTwitchId?.trim()?.takeIf { it.isNotEmpty() }?.let { put("target_twitch_id", it) }
             put("value", voteVal)
         }.toString()
         val req = Request.Builder()

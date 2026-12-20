@@ -260,12 +260,13 @@ class SvagaRepository @Inject constructor(
         channelLogin: String,
         targetLogin: String,
         value: Int,
+        targetTwitchId: String? = null,
     ): SvagaVoteResult {
         val token = authManager.currentToken
             ?: return SvagaVoteResult(ok = false, error = "not_authenticated")
         val normChannel = channelLogin.trim().lowercase()
         val normTarget = targetLogin.trim().lowercase()
-        val res = api.postSocialVote(normChannel, normTarget, value, token)
+        val res = api.postSocialVote(normChannel, normTarget, value, token, targetTwitchId)
         if (res.ok && res.swagScore != null) {
             val updated = SvagaSocialRating(
                 channelLogin = normChannel,

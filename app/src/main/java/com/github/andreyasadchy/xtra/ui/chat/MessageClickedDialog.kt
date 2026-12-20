@@ -321,7 +321,8 @@ class MessageClickedDialog : BottomSheetDialogFragment(), IntegrityDialog.Callba
         binding.svagaVotePlus.isEnabled = false
         binding.svagaVoteMinus.isEnabled = false
         viewLifecycleOwner.lifecycleScope.launch {
-            val res = svagaRepository.voteSocialRating(channelLogin, targetLogin, value)
+            val targetTwitchId = adapter?.selectedMessage?.userId
+            val res = svagaRepository.voteSocialRating(channelLogin, targetLogin, value, targetTwitchId)
             binding.svagaVotePlus.isEnabled = true
             binding.svagaVoteMinus.isEnabled = true
             if (res.ok && res.swagScore != null) {
