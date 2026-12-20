@@ -27,7 +27,10 @@ import com.github.andreyasadchy.xtra.model.chat.TwitchBadge
 import com.github.andreyasadchy.xtra.model.chat.TwitchEmote
 import com.github.andreyasadchy.xtra.svagaplus.SvagaBadge
 import com.github.andreyasadchy.xtra.svagaplus.SvagaRepository
+import com.github.andreyasadchy.xtra.ui.view.ChatReplyRenderer
+import com.github.andreyasadchy.xtra.ui.view.ChatReplyStyle
 import com.github.andreyasadchy.xtra.ui.view.NamePaintImageSpan
+import com.github.andreyasadchy.xtra.ui.view.ReplyRowDecorator
 import com.github.andreyasadchy.xtra.util.chat.ChatAdapterUtils
 import java.util.Random
 
@@ -81,6 +84,7 @@ class ChatAdapter(
     private val svagaRepository: SvagaRepository? = null,
     private val svagaBadgeClickListener: ((SvagaBadge) -> Unit)? = null,
     private val enableZebraStripes: Boolean = false,
+    private val replyStyle: ChatReplyStyle = ChatReplyStyle.CONNECTOR,
 ) : RecyclerView.Adapter<ChatAdapter.ViewHolder>() {
 
     var translateAllMessages = false
@@ -88,6 +92,9 @@ class ChatAdapter(
     private var selectedMessage: ChatMessage? = null
     private val random = Random()
     private val userColors = HashMap<String, Int>()
+    private val replyAuthorColors = HashMap<String, Int>()
+    private val replyAuthorIds = HashMap<String, String>()
+    private val seenTwitchEmoteIdsByName = HashMap<String, String>()
     private val savedColors = HashMap<String, Int>()
     private val savedLocalTwitchEmotes = mutableMapOf<String, ByteArray>()
     private val savedLocalBadges = mutableMapOf<String, ByteArray>()
@@ -102,10 +109,97 @@ class ChatAdapter(
         messages.getOrNull(position)
     }
 
+    private fun findParentMessage(parentId: String?, beforePosition: Int = -1): ChatMessage? {
+        val targetId = parentId?.takeIf { it.isNotBlank() } ?: return null
+        return synchronized(messages) {
+            val start = if (beforePosition in 0..messages.size) beforePosition - 1 else messages.lastIndex
+            val stop = (start - 499).coerceAtLeast(0)
+            for (i in start downTo stop) {
+                val candidate = messages[i]
+                if (!candidate.isReply && candidate.id == targetId) return@synchronized candidate
+            }
+            null
+        }
+    }
+
+    fun bindReplyComposerPreview(
+        replyView: View,
+        replyText: TextView,
+        replyId: String,
+        displayName: String,
+        message: String,
+        binder: ChatRowImageBinder,
+    ) {
+        val sourceMessage = findParentMessage(replyId)
+        val (displayMessage, shiftedEmotes) = ChatAdapterUtils.stripDuplicateLeadingMention(
+            message = message,
+            authorLogin = sourceMessage?.userLogin ?: displayName,
+            authorName = sourceMessage?.userName ?: displayName,
+            emotes = sourceMessage?.emotes,
+        )
+        val (builder, quoteStart) = ChatReplyRenderer.buildReplyComposerContent(
+            replyView = replyView,
+            replyText = replyText,
+            style = replyStyle,
+            displayName = displayName,
+            message = displayMessage,
+            isLightTheme = effectiveIsLightTheme(),
+        )
+        val images = ArrayList<com.github.andreyasadchy.xtra.model.chat.Image>()
+        val shiftedSource = sourceMessage?.let {
+            ChatMessage(
+                id = it.id,
+                userId = it.userId,
+                userLogin = it.userLogin,
+                userName = it.userName,
+                message = displayMessage,
+                emotes = shiftedEmotes,
+            )
+        }
+        ChatAdapterUtils.prepareReplyEmotes(
+            sourceMessage = shiftedSource,
+            message = displayMessage,
+            builder = builder,
+            startIndex = quoteStart,
+            images = images,
+            useReadableColors = useReadableColors,
+            isLightTheme = effectiveIsLightTheme(),
+            enableOverlayEmotes = enableOverlayEmotes,
+            useBoldNames = useBoldNames,
+            loggedInUser = loggedInUser,
+            chatUrl = chatUrl,
+            getEmoteBytes = getEmoteBytes,
+            savedColors = savedColors,
+            localTwitchEmotes = localTwitchEmotes,
+            showPersonalEmotes = showPersonalEmotes,
+            personalEmoteSets = personalEmoteSets,
+            stvUsers = stvUsers,
+            thirdPartyEmotes = thirdPartyEmotes,
+            cheerEmotes = cheerEmotes,
+            savedLocalTwitchEmotes = savedLocalTwitchEmotes,
+            savedLocalCheerEmotes = savedLocalCheerEmotes,
+            savedLocalEmotes = savedLocalEmotes,
+            seenTwitchEmoteIdsByName = seenTwitchEmoteIdsByName,
+        )
+        val minPx = (12f * replyText.resources.displayMetrics.density).toInt()
+        val effectiveEmoteSize = (emoteSize * ChatReplyRenderer.REPLY_EMOTE_SCALE).toInt().coerceAtLeast(minPx)
+        val previewMessage = sourceMessage ?: ChatMessage(message = message)
+        binder.bind({ replyText.text = builder }) { onImageLoaded ->
+            ChatAdapterUtils.loadImages(
+                replyText, { onImageLoaded() }, images, null, null, null,
+                backgroundColor, builder, false, effectiveEmoteSize, badgeSize, emoteQuality, animateGifs, enableOverlayEmotes,
+                previewMessage, savedColors, useReadableColors, effectiveIsLightTheme(), showLanguageDownloadDialog, true,
+            )
+        }
+    }
+
     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
         val chatMessage = synchronized(messages) {
             messages.getOrNull(position)
         } ?: return
+        val replySource = if (chatMessage.isReply) {
+            findParentMessage(chatMessage.reply?.parentMsgId ?: chatMessage.reply?.threadParentId, beforePosition = position)
+        } else null
         val svagaCtx = svagaRepository?.let { repo ->
             ChatAdapterUtils.SvagaChatContext(
                 channelLogin = channelLogin,
@@ -113,6 +207,12 @@ class ChatAdapter(
                 onBadgeClick = svagaBadgeClickListener,
                 enableZebraStripes = enableZebraStripes && !useDarkOverlay,
                 rowPosition = position,
+                replyStyle = replyStyle,
+                useDarkOverlay = useDarkOverlay,
+                replyAuthorColors = replyAuthorColors,
+                replyAuthorIds = replyAuthorIds,
+                replySourceMessage = replySource,
+                seenTwitchEmoteIdsByName = seenTwitchEmoteIdsByName,
             )
         }
         val result = ChatAdapterUtils.prepareChatMessage(
@@ -123,10 +223,16 @@ class ChatAdapter(
             true, localTwitchEmotes, thirdPartyEmotes, globalBadges, channelBadges, cheerEmotes, savedLocalTwitchEmotes, savedLocalBadges,
             savedLocalCheerEmotes, savedLocalEmotes, svagaCtx
         )
+        val effectiveEmoteSize = if (chatMessage.isReply) {
+            val minPx = (12f * holder.textView.resources.displayMetrics.density).toInt()
+            (emoteSize * ChatReplyRenderer.REPLY_EMOTE_SCALE).toInt().coerceAtLeast(minPx)
+        } else {
+            emoteSize
+        }
         holder.imageBinder.bind({ holder.bind(chatMessage, result.builder) }) { onImageLoaded ->
             ChatAdapterUtils.loadImages(
                 holder.textView, { onImageLoaded() }, result.images, result.imagePaint, result.userName, result.userNameStartIndex,
-                backgroundColor, result.builder, result.translated, emoteSize, badgeSize, emoteQuality, animateGifs, enableOverlayEmotes,
+                backgroundColor, result.builder, result.translated, effectiveEmoteSize, badgeSize, emoteQuality, animateGifs, enableOverlayEmotes,
                 chatMessage, savedColors, useReadableColors, effectiveIsLightTheme(), showLanguageDownloadDialog, true
             )
         }
@@ -160,6 +266,10 @@ class ChatAdapter(
                 channelLogin = channelLogin,
                 repository = repo,
                 onBadgeClick = svagaBadgeClickListener,
+                replyStyle = replyStyle,
+                replyAuthorColors = replyAuthorColors,
+                replyAuthorIds = replyAuthorIds,
+                seenTwitchEmoteIdsByName = seenTwitchEmoteIdsByName,
             )
         }
         return MessageClickedChatAdapter(
@@ -180,6 +290,10 @@ class ChatAdapter(
                 channelLogin = channelLogin,
                 repository = repo,
                 onBadgeClick = svagaBadgeClickListener,
+                replyStyle = replyStyle,
+                replyAuthorColors = replyAuthorColors,
+                replyAuthorIds = replyAuthorIds,
+                seenTwitchEmoteIdsByName = seenTwitchEmoteIdsByName,
             )
         }
         return ReplyClickedChatAdapter(
@@ -272,6 +386,7 @@ class ChatAdapter(
 
         val textView = itemView as TextView
         val imageBinder = ChatRowImageBinder(textView::postOnAnimation, textView::removeCallbacks)
+        private val replyDecorator = ReplyRowDecorator(textView)
         private val defaultTextColors = textView.textColors
         private val defaultLinkTextColors = textView.linkTextColors
         private val defaultHighlightColor = textView.highlightColor
@@ -297,9 +412,20 @@ class ChatAdapter(
                     typeface = android.graphics.Typeface.DEFAULT
                 }
                 if (chatMessage.isReply) {
-                    movementMethod = null
-                    maxLines = 2
-                    ellipsize = TextUtils.TruncateAt.END
+                    val authorColor = ChatReplyRenderer.resolveAuthorColor(
+                        reply = chatMessage.reply,
+                        userColors = userColors,
+                        replyAuthorColors = replyAuthorColors,
+                        isLightTheme = effectiveIsLightTheme(),
+                        useDarkOverlay = useDarkOverlay,
+                    )
+                    replyDecorator.applyReply(
+                        style = replyStyle,
+                        authorColor = authorColor,
+                        isLightTheme = effectiveIsLightTheme(),
+                        useDarkOverlay = useDarkOverlay,
+                        baseTextSize = messageTextSize,
+                    )
                     TooltipCompat.setTooltipText(this, chatMessage.replyParent?.message ?: chatMessage.replyParent?.systemMsg)
                     setOnClickListener {
                         if (selectionStart == -1 && selectionEnd == -1) {
@@ -308,9 +434,7 @@ class ChatAdapter(
                         }
                     }
                 } else {
-                    movementMethod = LinkMovementMethod.getInstance()
-                    maxLines = Int.MAX_VALUE
-                    ellipsize = null
+                    replyDecorator.resetForMessage(messageTextSize)
                     TooltipCompat.setTooltipText(this, chatMessage.message ?: chatMessage.systemMsg)
                     setOnClickListener {
                         if (selectionStart == -1 && selectionEnd == -1) {

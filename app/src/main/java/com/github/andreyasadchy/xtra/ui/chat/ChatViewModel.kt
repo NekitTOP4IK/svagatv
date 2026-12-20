@@ -220,6 +220,8 @@ class ChatViewModel : ViewModel {
     val namePaints = mutableListOf<NamePaint>()
     val stvBadges = mutableListOf<StvBadge>()
     val personalEmoteSets = mutableMapOf<String, List<Emote>>()
+    private val loadingPersonalEmoteSets = mutableSetOf<String>()
+    private val loadedPersonalEmoteSets = mutableSetOf<String>()
     val stvUsers = HashMap<String, StvUser>()
     var channelStvEmoteSetId: String? = null
     var userStvEmoteSetId: String? = null
@@ -1045,8 +1047,10 @@ class ChatViewModel : ViewModel {
                 viewModelScope.launch {
                     try {
                         stvUserId = playerRepository.getStvUser(networkLibrary, accountId).takeIf { !it.isNullOrBlank() }
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (e: Exception) {
-
+                        android.util.Log.w("ChatViewModel", "Failed to load 7TV user for Twitch account $accountId", e)
                     }
                 }
             }
@@ -1684,6 +1688,16 @@ class ChatViewModel : ViewModel {
             }
         }
 
+        override suspend fun onEmoteSetCreate(body: JSONObject) {
+            if (!showPersonalEmotes) return
+            val obj = body.optJSONObject("object")
+            val setId = body.optString("id").takeIf { !body.isNull("id") && it.isNotBlank() }
+                ?: obj?.optString("id")?.takeIf { !obj.isNull("id") && it.isNotBlank() }
+            if (setId != null && setId != channelStvEmoteSetId) {
+                ensurePersonalEmoteSetLoaded(setId, useWebp, networkLibrary, isLoggedIn, accountId)
+            }
+        }
+
         override suspend fun onEmoteSetUpdate(body: JSONObject) {
             val result = StvEventApiUtils.parseEmoteSetUpdate(body, useWebp, channelStvEmoteSetId)
             if (result != null) {
@@ -1711,17 +1725,17 @@ class ChatViewModel : ViewModel {
                 } else {
                     if (showPersonalEmotes) {
                         val removedEmotes = (result.removed + result.updated.map { it.first }).map { it.name }
-                        synchronized(personalEmoteSets) {
+                        val needsFullLoad = synchronized(personalEmoteSets) {
                             val existingSet = personalEmoteSets[result.setId]?.filter { it.name !in removedEmotes } ?: emptyList()
                             personalEmoteSets.remove(result.setId)
                             val set = existingSet + result.added + result.updated.map { it.second }
                             personalEmoteSets[result.setId] = set
+                            result.setId !in loadedPersonalEmoteSets
                         }
-                        if (isLoggedIn && !accountId.isNullOrBlank() && result.setId == userStvEmoteSetId) {
-                            viewModelScope.launch {
-                                thirdPartyEmotesUpdated.emit(Unit)
-                            }
+                        if (needsFullLoad) {
+                            ensurePersonalEmoteSetLoaded(result.setId, useWebp, networkLibrary, isLoggedIn, accountId)
                         }
+                        emitPersonalEmoteSetUpdate(result.setId, isLoggedIn, accountId)
                     }
                 }
             }
@@ -1828,6 +1842,7 @@ class ChatViewModel : ViewModel {
                                     thirdPartyEmotesUpdated.emit(Unit)
                                 }
                             }
+                            ensurePersonalEmoteSetLoaded(result.setId, useWebp, networkLibrary, isLoggedIn, accountId)
                         }
                     }
                 }
@@ -1845,6 +1860,50 @@ class ChatViewModel : ViewModel {
                     fullMsg = fullMsg
                 ))
             }
+        }
+    }
+
+    // Каждый подписчик 7TV имеет свой emoteSetId и свои алиасы, поэтому храним и догружаем сеты строго по setId.
+    private fun ensurePersonalEmoteSetLoaded(
+        setId: String,
+        useWebp: Boolean,
+        networkLibrary: String?,
+        isLoggedIn: Boolean,
+        accountId: String?,
+    ) {
+        if (setId.isBlank() || setId == channelStvEmoteSetId) return
+        val shouldStart = synchronized(personalEmoteSets) {
+            setId !in loadedPersonalEmoteSets && loadingPersonalEmoteSets.add(setId)
+        }
+        if (!shouldStart) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val emotes = playerRepository.loadStvPersonalEmoteSet(networkLibrary, setId, useWebp)
+                synchronized(personalEmoteSets) {
+                    personalEmoteSets[setId] = emotes
+                    loadingPersonalEmoteSets.remove(setId)
+                    loadedPersonalEmoteSets.add(setId)
+                }
+                emitPersonalEmoteSetUpdate(setId, isLoggedIn, accountId)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                synchronized(personalEmoteSets) { loadingPersonalEmoteSets.remove(setId) }
+                throw e
+            } catch (e: Exception) {
+                synchronized(personalEmoteSets) { loadingPersonalEmoteSets.remove(setId) }
+                android.util.Log.w("ChatViewModel", "Failed to load 7TV personal emote set $setId", e)
+            }
+        }
+    }
+
+    private suspend fun emitPersonalEmoteSetUpdate(setId: String, isLoggedIn: Boolean, accountId: String?) {
+        val affectedUserIds = synchronized(stvUsers) {
+            stvUsers.values.filter { it.emoteSetId == setId }.map { it.userId }
+        }
+        affectedUserIds.forEach { userId ->
+            updateUserMessages.emit(userId)
+        }
+        if (isLoggedIn && !accountId.isNullOrBlank() && setId == userStvEmoteSetId) {
+            thirdPartyEmotesUpdated.emit(Unit)
         }
     }
 

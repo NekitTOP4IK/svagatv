@@ -29,6 +29,8 @@ import com.github.andreyasadchy.xtra.model.chat.ChannelPointReward
 import com.github.andreyasadchy.xtra.model.chat.ChannelRewardChatInfo
 import com.github.andreyasadchy.xtra.model.chat.StvEmoteEvent
 import com.github.andreyasadchy.xtra.ui.view.ChatAccentBarDrawable
+import com.github.andreyasadchy.xtra.ui.view.ChatReplyRenderer
+import com.github.andreyasadchy.xtra.ui.view.ChatReplyStyle
 import com.github.andreyasadchy.xtra.model.chat.ChatMessage
 import com.github.andreyasadchy.xtra.model.chat.CheerEmote
 import com.github.andreyasadchy.xtra.model.chat.Emote
@@ -54,6 +56,7 @@ import kotlin.math.pow
 
 object ChatAdapterUtils {
 
+    private const val MAX_SEEN_TWITCH_EMOTES = 300
     private val twitchColors = intArrayOf(-65536, -16776961, -16744448, -5103070, -32944, -6632142, -47872, -13726889, -2448096, -2987746, -10510688, -14774017, -38476, -7722014, -16711809)
     private const val RED_HUE_DEGREES = 0f
     private const val GREEN_HUE_DEGREES = 120f
@@ -67,6 +70,12 @@ object ChatAdapterUtils {
         val onBadgeClick: ((SvagaBadge) -> Unit)? = null,
         val enableZebraStripes: Boolean = false,
         val rowPosition: Int = 0,
+        val replyStyle: ChatReplyStyle = ChatReplyStyle.CONNECTOR,
+        val useDarkOverlay: Boolean = false,
+        val replyAuthorColors: MutableMap<String, Int>? = null,
+        val replyAuthorIds: MutableMap<String, String>? = null,
+        val replySourceMessage: ChatMessage? = null,
+        val seenTwitchEmoteIdsByName: MutableMap<String, String>? = null,
     )
 
     fun prepareChatMessage(chatMessage: ChatMessage, itemView: View, enableTimestamps: Boolean, timestampFormat: String?, firstMsgVisibility: Int, firstChatMsg: String, redeemedChatMsg: String, redeemedNoMsg: String, rewardChatMsg: String, replyMessage: String, imageClick: ((String?, String?, String?, Boolean?, Int?, Boolean?, String?) -> Unit)?, useRandomColors: Boolean, random: Random, useReadableColors: Boolean, isLightTheme: Boolean, nameDisplay: String?, useBoldNames: Boolean, showNamePaints: Boolean, namePaints: List<NamePaint>, showStvBadges: Boolean, stvBadges: List<StvBadge>, showPersonalEmotes: Boolean, personalEmoteSets: Map<String, List<Emote>>, stvUsers: Map<String, StvUser>, enableOverlayEmotes: Boolean, showSystemMessageEmotes: Boolean, loggedInUser: String?, chatUrl: String?, getEmoteBytes: ((String, Pair<Long, Int>) -> ByteArray?)?, userColors: HashMap<String, Int>, savedColors: HashMap<String, Int>, translateAllMessages: Boolean, translateMessage: (ChatMessage, String?) -> Unit, showLanguageDownloadDialog: (ChatMessage, String) -> Unit, hideErrors: Boolean, localTwitchEmotes: List<TwitchEmote>, thirdPartyEmotes: EmoteNameIndex, globalBadges: List<TwitchBadge>, channelBadges: List<TwitchBadge>, cheerEmotes: List<CheerEmote>, savedLocalTwitchEmotes: MutableMap<String, ByteArray>, savedLocalBadges: MutableMap<String, ByteArray>, savedLocalCheerEmotes: MutableMap<String, ByteArray>, savedLocalEmotes: MutableMap<String, ByteArray>, svagaContext: SvagaChatContext? = null): MessageResult {
@@ -126,7 +135,7 @@ object ChatAdapterUtils {
             }
             chatMessage.isReply -> {
                 val replyAlias = svagaContext?.repository?.aliasManager?.getAlias(chatMessage.reply?.userLogin)
-                val userName = if (!replyAlias.isNullOrBlank()) {
+                val replyAuthor = if (!replyAlias.isNullOrBlank()) {
                     if (nameDisplay == "1") replyAlias else "$replyAlias(${chatMessage.reply?.userLogin})"
                 } else if (chatMessage.reply?.userName != null && chatMessage.reply.userLogin != null && !chatMessage.reply.userLogin.equals(chatMessage.reply.userName, true)) {
                     when (nameDisplay) {
@@ -136,16 +145,56 @@ object ChatAdapterUtils {
                     }
                 } else {
                     chatMessage.reply?.userName ?: chatMessage.reply?.userLogin
-                }
-                val string = replyMessage.format(userName, "")
-                builder.append(string)
-                builder.setSpan(ForegroundColorSpan(getSavedColor("#999999", savedColors, useReadableColors, isLightTheme)), 0, string.length, SPAN_EXCLUSIVE_EXCLUSIVE)
-                builderIndex += string.length
-                val message = chatMessage.reply?.message
-                if (message != null) {
-                    builder.append(message)
-                    builder.setSpan(ForegroundColorSpan(getSavedColor("#999999", savedColors, useReadableColors, isLightTheme)), builderIndex, builderIndex + message.length, SPAN_EXCLUSIVE_EXCLUSIVE)
-                    prepareEmotes(chatMessage, message, builder, builderIndex, images, null, useReadableColors, isLightTheme, enableOverlayEmotes, useBoldNames, loggedInUser, chatUrl, getEmoteBytes, savedColors, localTwitchEmotes, showPersonalEmotes, personalEmoteSets, null, thirdPartyEmotes, cheerEmotes, savedLocalTwitchEmotes, savedLocalCheerEmotes, savedLocalEmotes)
+                }.orEmpty()
+                val replyStyle = svagaContext?.replyStyle ?: ChatReplyStyle.CONNECTOR
+                val useDarkOverlay = svagaContext?.useDarkOverlay == true
+                val authorColor = ChatReplyRenderer.resolveAuthorColor(
+                    reply = chatMessage.reply,
+                    userColors = userColors,
+                    replyAuthorColors = svagaContext?.replyAuthorColors,
+                    isLightTheme = isLightTheme,
+                    useDarkOverlay = useDarkOverlay,
+                )
+                builderIndex = ChatReplyRenderer.appendReplyHeader(
+                    context = itemView.context,
+                    builder = builder,
+                    style = replyStyle,
+                    displayName = replyAuthor,
+                    authorColor = authorColor,
+                    isLightTheme = isLightTheme,
+                    useDarkOverlay = useDarkOverlay,
+                )
+                val rawMessage = chatMessage.reply?.message
+                if (rawMessage != null) {
+                    val muted = ChatReplyRenderer.mutedTextColor(isLightTheme, useDarkOverlay)
+                    val sourceMessage = svagaContext?.replySourceMessage
+                    val parentUserId = sourceMessage?.userId?.takeIf { it.isNotBlank() }
+                        ?: chatMessage.reply.userLogin?.trim()?.lowercase()?.let { login ->
+                            svagaContext?.replyAuthorIds?.get(login)
+                        }
+                    val parentStvUser = if (showPersonalEmotes) {
+                        parentUserId?.let { uid ->
+                            synchronized(stvUsers) { stvUsers[uid] }
+                        }
+                    } else null
+                    val rawEmotes = sourceMessage?.emotes?.takeIf { it.isNotEmpty() } ?: chatMessage.emotes
+                    val (displayMessage, shiftedEmotes) = stripDuplicateLeadingMention(
+                        message = rawMessage,
+                        authorLogin = chatMessage.reply.userLogin,
+                        authorName = chatMessage.reply.userName,
+                        emotes = rawEmotes,
+                    )
+                    val emoteSource = ChatMessage(emotes = shiftedEmotes)
+                    builder.append(displayMessage)
+                    builder.setSpan(ForegroundColorSpan(muted), builderIndex, builderIndex + displayMessage.length, SPAN_EXCLUSIVE_EXCLUSIVE)
+                    prepareEmotes(
+                        emoteSource, displayMessage, builder, builderIndex, images, null, useReadableColors, isLightTheme,
+                        enableOverlayEmotes, useBoldNames, loggedInUser, chatUrl, getEmoteBytes, savedColors,
+                        localTwitchEmotes, showPersonalEmotes, personalEmoteSets, parentStvUser, thirdPartyEmotes,
+                        cheerEmotes, savedLocalTwitchEmotes, savedLocalCheerEmotes, savedLocalEmotes,
+                        matchTwitchEmotesByName = emoteSource.emotes.isNullOrEmpty(),
+                        seenTwitchEmoteIdsByName = svagaContext?.seenTwitchEmoteIdsByName,
+                    )
                     builderIndex = builder.length
                 }
                 itemView.setBackgroundResource(0)
@@ -372,6 +421,12 @@ object ChatAdapterUtils {
                         }.also { if (chatMessage.userName != null) userColors[chatMessage.userName] = it }
                     }
                 }
+                chatMessage.userLogin?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }?.let { login ->
+                    svagaContext?.replyAuthorColors?.put(login, color)
+                    chatMessage.userId?.takeIf { it.isNotBlank() }?.let { uid ->
+                        svagaContext?.replyAuthorIds?.put(login, uid)
+                    }
+                }
                 if (!chatMessage.userName.isNullOrBlank()) {
                     val customAlias = svagaContext?.repository?.aliasManager?.getAlias(chatMessage.userLogin)
                     userName = if (!customAlias.isNullOrBlank()) {
@@ -474,7 +529,7 @@ object ChatAdapterUtils {
                     if (chatMessage.isAction) {
                         builder.setSpan(ForegroundColorSpan(color), builderIndex, builderIndex + chatMessage.message.length, SPAN_EXCLUSIVE_EXCLUSIVE)
                     }
-                    val result = prepareEmotes(chatMessage, chatMessage.message, builder, builderIndex, images, imageClick, useReadableColors, isLightTheme, enableOverlayEmotes, useBoldNames, loggedInUser, chatUrl, getEmoteBytes, savedColors, localTwitchEmotes, showPersonalEmotes, personalEmoteSets, stvUser, thirdPartyEmotes, cheerEmotes, savedLocalTwitchEmotes, savedLocalCheerEmotes, savedLocalEmotes)
+                    val result = prepareEmotes(chatMessage, chatMessage.message, builder, builderIndex, images, imageClick, useReadableColors, isLightTheme, enableOverlayEmotes, useBoldNames, loggedInUser, chatUrl, getEmoteBytes, savedColors, localTwitchEmotes, showPersonalEmotes, personalEmoteSets, stvUser, thirdPartyEmotes, cheerEmotes, savedLocalTwitchEmotes, savedLocalCheerEmotes, savedLocalEmotes, seenTwitchEmoteIdsByName = svagaContext?.seenTwitchEmoteIdsByName)
                     wasMentioned = result
                     builderIndex = builder.length
                     // Only the text gets the highlight purple; the row keeps the redemption's background.
@@ -685,13 +740,91 @@ object ChatAdapterUtils {
         return ColorUtils.HSLToColor(colorArray)
     }
 
-    private fun prepareEmotes(chatMessage: ChatMessage, message: String, builder: SpannableStringBuilder, startIndex: Int, images: ArrayList<Image>, imageClick: ((String?, String?, String?, Boolean?, Int?, Boolean?, String?) -> Unit)?, useReadableColors: Boolean, isLightTheme: Boolean, enableOverlayEmotes: Boolean, useBoldNames: Boolean, loggedInUser: String?, chatUrl: String?, getEmoteBytes: ((String, Pair<Long, Int>) -> ByteArray?)?, savedColors: HashMap<String, Int>, localTwitchEmotes: List<TwitchEmote>, showPersonalEmotes: Boolean, personalEmoteSets: Map<String, List<Emote>>, stvUser: StvUser?, thirdPartyEmotes: EmoteNameIndex, cheerEmotes: List<CheerEmote>, savedLocalTwitchEmotes: MutableMap<String, ByteArray>, savedLocalCheerEmotes: MutableMap<String, ByteArray>, savedLocalEmotes: MutableMap<String, ByteArray>): Boolean {
+    internal fun stripDuplicateLeadingMention(
+        message: String,
+        authorLogin: String?,
+        authorName: String?,
+        emotes: List<TwitchEmote>?,
+    ): Pair<String, List<TwitchEmote>?> {
+        if (!message.startsWith('@')) return message to emotes
+        val spaceIdx = message.indexOf(' ')
+        if (spaceIdx <= 1) return message to emotes
+        val mention = message.substring(1, spaceIdx)
+        val matchesAuthor = (!authorLogin.isNullOrBlank() && mention.equals(authorLogin, ignoreCase = true)) ||
+            (!authorName.isNullOrBlank() && mention.equals(authorName, ignoreCase = true))
+        if (!matchesAuthor) return message to emotes
+        var cut = spaceIdx + 1
+        while (cut < message.length && message[cut] == ' ') cut++
+        val shiftCodePoints = message.codePointCount(0, cut)
+        val shifted = emotes?.mapNotNull { e ->
+            val newBegin = e.begin - shiftCodePoints
+            val newEnd = e.end - shiftCodePoints
+            if (newBegin < 0 || newEnd < newBegin) null
+            else TwitchEmote(
+                id = e.id,
+                name = e.name,
+                localData = e.localData,
+                format = e.format,
+                isAnimated = e.isAnimated,
+                begin = newBegin,
+                end = newEnd,
+                setId = e.setId,
+                ownerId = e.ownerId,
+            )
+        }
+        return message.substring(cut) to shifted
+    }
+
+    internal fun prepareReplyEmotes(
+        sourceMessage: ChatMessage?,
+        message: String,
+        builder: SpannableStringBuilder,
+        startIndex: Int,
+        images: ArrayList<Image>,
+        useReadableColors: Boolean,
+        isLightTheme: Boolean,
+        enableOverlayEmotes: Boolean,
+        useBoldNames: Boolean,
+        loggedInUser: String?,
+        chatUrl: String?,
+        getEmoteBytes: ((String, Pair<Long, Int>) -> ByteArray?)?,
+        savedColors: HashMap<String, Int>,
+        localTwitchEmotes: List<TwitchEmote>,
+        showPersonalEmotes: Boolean,
+        personalEmoteSets: Map<String, List<Emote>>,
+        stvUsers: Map<String, StvUser>,
+        thirdPartyEmotes: EmoteNameIndex,
+        cheerEmotes: List<CheerEmote>,
+        savedLocalTwitchEmotes: MutableMap<String, ByteArray>,
+        savedLocalCheerEmotes: MutableMap<String, ByteArray>,
+        savedLocalEmotes: MutableMap<String, ByteArray>,
+        seenTwitchEmoteIdsByName: MutableMap<String, String>? = null,
+    ) {
+        val emoteSource = sourceMessage ?: ChatMessage(message = message)
+        val stvUser = if (showPersonalEmotes) {
+            sourceMessage?.userId?.takeIf { it.isNotBlank() }?.let { uid ->
+                synchronized(stvUsers) { stvUsers[uid] }
+            }
+        } else null
+        prepareEmotes(
+            emoteSource, message, builder, startIndex, images, null, useReadableColors, isLightTheme,
+            enableOverlayEmotes, useBoldNames, loggedInUser, chatUrl, getEmoteBytes, savedColors,
+            localTwitchEmotes, showPersonalEmotes, personalEmoteSets, stvUser, thirdPartyEmotes,
+            cheerEmotes, savedLocalTwitchEmotes, savedLocalCheerEmotes, savedLocalEmotes,
+            matchTwitchEmotesByName = emoteSource.emotes.isNullOrEmpty(),
+            seenTwitchEmoteIdsByName = seenTwitchEmoteIdsByName,
+        )
+    }
+
+    private fun prepareEmotes(chatMessage: ChatMessage, message: String, builder: SpannableStringBuilder, startIndex: Int, images: ArrayList<Image>, imageClick: ((String?, String?, String?, Boolean?, Int?, Boolean?, String?) -> Unit)?, useReadableColors: Boolean, isLightTheme: Boolean, enableOverlayEmotes: Boolean, useBoldNames: Boolean, loggedInUser: String?, chatUrl: String?, getEmoteBytes: ((String, Pair<Long, Int>) -> ByteArray?)?, savedColors: HashMap<String, Int>, localTwitchEmotes: List<TwitchEmote>, showPersonalEmotes: Boolean, personalEmoteSets: Map<String, List<Emote>>, stvUser: StvUser?, thirdPartyEmotes: EmoteNameIndex, cheerEmotes: List<CheerEmote>, savedLocalTwitchEmotes: MutableMap<String, ByteArray>, savedLocalCheerEmotes: MutableMap<String, ByteArray>, savedLocalEmotes: MutableMap<String, ByteArray>, matchTwitchEmotesByName: Boolean = false, seenTwitchEmoteIdsByName: MutableMap<String, String>? = null): Boolean {
         var wasMentioned = false
         try {
             var builderIndex = startIndex
             val split = builder.substring(builderIndex).split(" ")
             var previousImage: Image? = null
-            val twitchEmotes = chatMessage.emotes?.map {
+            val messageCodePoints = if (chatMessage.emotes.isNullOrEmpty()) 0 else message.codePointCount(0, message.length)
+            val twitchEmotes = chatMessage.emotes?.mapNotNull {
+                if (it.begin < 0 || it.end < it.begin || it.end >= messageCodePoints) return@mapNotNull null
                 val realBegin = message.offsetByCodePoints(0, it.begin)
                 val realEnd = if (it.begin == realBegin) {
                     it.end
@@ -845,9 +978,25 @@ object ChatAdapterUtils {
                         }
                         else -> null
                     }
-                }
+                } ?: if (matchTwitchEmotesByName) {
+                    // В тегах reply-parent-* Twitch не передаёт позиции emotes=; ищем в загруженных смайлах VOD или кэше живого чата.
+                    val fallbackId = localTwitchEmotes.find { it.name == value }?.id ?: seenTwitchEmoteIdsByName?.get(value)
+                    fallbackId?.let { emoteId ->
+                        TwitchEmote(
+                            id = emoteId,
+                            name = value,
+                            begin = builderIndex - startIndex,
+                            end = builderIndex - startIndex + value.length,
+                        )
+                    }
+                } else null
                 if (twitchEmote != null) {
-                    twitchEmotes.remove(twitchEmote)
+                    twitchEmotes?.remove(twitchEmote)
+                    if (!matchTwitchEmotesByName && !twitchEmote.id.isNullOrBlank() && value.isNotBlank() &&
+                        seenTwitchEmoteIdsByName != null && seenTwitchEmoteIdsByName.size < MAX_SEEN_TWITCH_EMOTES
+                    ) {
+                        seenTwitchEmoteIdsByName.putIfAbsent(value, twitchEmote.id)
+                    }
                     builder.replace(builderIndex, builderIndex + value.length, ".")
                     builder.setSpan(ForegroundColorSpan(Color.TRANSPARENT), builderIndex, builderIndex + 1, SPAN_EXCLUSIVE_EXCLUSIVE)
                     val emote = localTwitchEmotes.find { emote -> emote.id == twitchEmote.id }?.let { emote ->
@@ -885,7 +1034,7 @@ object ChatAdapterUtils {
                         end = builderIndex + 1
                     )
                     images.add(image)
-                    if (twitchEmotes.isNotEmpty()) {
+                    if (!twitchEmotes.isNullOrEmpty()) {
                         val removed = value.length - 1
                         twitchEmotes.forEach {
                             it.begin -= removed

@@ -57,6 +57,8 @@ import com.github.andreyasadchy.xtra.ui.player.PlayerFragment
 import com.github.andreyasadchy.xtra.ui.view.AutoCompleteAdapter
 import com.github.andreyasadchy.xtra.ui.view.GridAutofitLayoutManager
 import com.github.andreyasadchy.xtra.util.C
+import com.github.andreyasadchy.xtra.ui.view.ChatReplyRenderer
+import com.github.andreyasadchy.xtra.ui.view.ChatReplyStyle
 import com.github.andreyasadchy.xtra.util.TwitchApiHelper
 import com.github.andreyasadchy.xtra.util.getAlertDialogBuilder
 import com.github.andreyasadchy.xtra.util.prefs
@@ -90,6 +92,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
     private val binding get() = _binding!!
     private val viewModel: ChatViewModel by viewModels()
     private var adapter: ChatAdapter? = null
+    private var replyPreviewBinder: ChatRowImageBinder? = null
     private var pipMode = false
 
     private var isChatTouched = false
@@ -393,6 +396,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
                             }
                         },
                         enableZebraStripes = requireContext().prefs().getBoolean(C.CHAT_ZEBRA_STRIPES, false),
+                        replyStyle = ChatReplyStyle.fromPref(requireContext().prefs().getString(C.CHAT_REPLY_STYLE, ChatReplyStyle.CONNECTOR.prefValue)),
                     ).apply {
                         useDarkOverlay = isFloatingMode
                     }
@@ -1237,6 +1241,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
             editText.clearFocus()
             toggleEmoteMenu(false)
             replyView.visibility = View.GONE
+            replyPreviewBinder?.cancel()
             send.setOnClickListener { sendMessage() }
             editText.setOnKeyListener { _, keyCode, event ->
                 if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_ENTER) {
@@ -1285,20 +1290,47 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
             if (!replyId.isNullOrBlank()) {
                 messageDialog?.dismiss()
                 replyView.visibility = View.VISIBLE
-                replyText.text = message?.let {
-                    val name = if (userName != null && userLogin != null && !userLogin.equals(userName, true)) {
-                        when (requireContext().prefs().getString(C.UI_NAME_DISPLAY, "0")) {
-                            "0" -> "${userName}(${userLogin})"
-                            "1" -> userName
-                            else -> userLogin
-                        }
-                    } else {
-                        userName ?: userLogin
+                val name = if (userName != null && userLogin != null && !userLogin.equals(userName, true)) {
+                    when (requireContext().prefs().getString(C.UI_NAME_DISPLAY, "0")) {
+                        "0" -> "${userName}(${userLogin})"
+                        "1" -> userName
+                        else -> userLogin
                     }
-                    getString(R.string.replying_to_message, name, message)
+                } else {
+                    userName ?: userLogin
+                }.orEmpty()
+                val chatAdapter = adapter
+                if (chatAdapter != null) {
+                    val binder = replyPreviewBinder ?: ChatRowImageBinder(replyText::postOnAnimation, replyText::removeCallbacks).also {
+                        replyPreviewBinder = it
+                    }
+                    chatAdapter.bindReplyComposerPreview(
+                        replyView = replyView,
+                        replyText = replyText,
+                        replyId = replyId,
+                        displayName = name,
+                        message = message.orEmpty(),
+                        binder = binder,
+                    )
+                } else {
+                    val isLight = requireContext().obtainStyledAttributes(intArrayOf(androidx.appcompat.R.attr.isLightTheme)).use {
+                        it.getBoolean(0, false)
+                    }
+                    val replyStyle = ChatReplyStyle.fromPref(
+                        requireContext().prefs().getString(C.CHAT_REPLY_STYLE, ChatReplyStyle.CONNECTOR.prefValue)
+                    )
+                    ChatReplyRenderer.applyReplyComposerStyle(
+                        replyView = replyView,
+                        replyText = replyText,
+                        style = replyStyle,
+                        displayName = name,
+                        message = message.orEmpty(),
+                        isLightTheme = isLight,
+                    )
                 }
                 replyClose.setOnClickListener {
                     replyView.visibility = View.GONE
+                    replyPreviewBinder?.cancel()
                     send.setOnClickListener { sendMessage() }
                     editText.setOnKeyListener { _, keyCode, event ->
                         if (event.action == KeyEvent.ACTION_DOWN && keyCode == KeyEvent.KEYCODE_ENTER) {
@@ -1530,6 +1562,8 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
 
     override fun onDestroyView() {
         super.onDestroyView()
+        replyPreviewBinder?.cancel()
+        replyPreviewBinder = null
         viewModel.messageListener = null
         _binding = null
     }

@@ -87,9 +87,10 @@ object RecentMessageUtils {
                 reward = prefixes["custom-reward-id"]?.let { ChannelPointReward(id = it) }
                     ?: if (prefixes["msg-id"] == "highlighted-message") ChannelPointReward(id = ChannelRewardChatInfo.HIGHLIGHT_ID) else null,
                 noticeColor = prefixes["msg-param-color"],
-                reply = prefixes["reply-thread-parent-msg-id"]?.let {
+                reply = (prefixes["reply-thread-parent-msg-id"] ?: prefixes["reply-parent-msg-id"])?.let {
                     Reply(
-                        threadParentId = it,
+                        threadParentId = prefixes["reply-thread-parent-msg-id"] ?: it,
+                        parentMsgId = prefixes["reply-parent-msg-id"],
                         userLogin = prefixes["reply-parent-user-login"],
                         userName = prefixes["reply-parent-display-name"]?.replace("\\s", " "),
                         message = prefixes["reply-parent-msg-body"]?.replace("\\s", " ")

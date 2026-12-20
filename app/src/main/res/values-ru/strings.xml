@@ -1005,6 +1005,10 @@
     <string name="prediction_label">Прогноз за баллы канала</string>
     <string name="prediction_button">Прогноз</string>
     <string name="prediction_total">Всего</string>
+    <string name="chat_reply_style">Стиль ответов</string>
+    <string name="chat_reply_style_connector">Нитка-коннектор</string>
+    <string name="chat_reply_style_quote">Плашка-цитата</string>
+    <string name="chat_reply_style_badge">Микро-бейдж</string>
     <string name="prediction_points_pair">%1$s и %2$s</string>
     <string name="prediction_amount_hint">Баллы</string>
     <string name="prediction_amount_all">Все</string>

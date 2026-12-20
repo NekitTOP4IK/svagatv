@@ -40,6 +40,20 @@
             app:iconSpaceReserved="false"
             app:singleLineTitle="false" />
 
+        <ListPreference
+            android:defaultValue="connector"
+            android:entries="@array/chatReplyStyleEntries"
+            android:entryValues="@array/chatReplyStyleValues"
+            android:key="chat_reply_style"
+            android:summary="%s"
+            android:title="@string/chat_reply_style"
+            app:iconSpaceReserved="false"
+            app:singleLineTitle="false" />
+
+        <com.github.andreyasadchy.xtra.ui.settings.ChatReplyPreviewPreference
+            android:key="chat_reply_style_preview"
+            app:iconSpaceReserved="false" />
+
         <SwitchPreferenceCompat
             android:defaultValue="false"
             android:key="chat_timestamps"

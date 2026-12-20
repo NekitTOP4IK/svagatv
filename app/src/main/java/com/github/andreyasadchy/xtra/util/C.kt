@@ -340,6 +340,7 @@ object C {
     const val GET_ALL_GQL_HEADERS = "get_all_gql_headers"
     const val CHAT_ZEBRA_STRIPES = "chat_zebra_stripes"
     const val CHAT_SWIPE_TO_REPLY = "chat_swipe_to_reply"
+    const val CHAT_REPLY_STYLE = "chat_reply_style"
     const val FAVORITE_EMOTES_SET = "favorite_emotes_set"
     const val SVAGA_BADGES_ENABLED = "svaga_badges_enabled"
     const val SVAGA_STYLES_ENABLED = "svaga_styles_enabled"

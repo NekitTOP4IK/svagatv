@@ -1232,6 +1232,10 @@
     <string name="prediction_label" tools:ignore="MissingTranslation">Channel points prediction</string>
     <string name="prediction_button" tools:ignore="MissingTranslation">Predict</string>
     <string name="prediction_total" tools:ignore="MissingTranslation">Total</string>
+    <string name="chat_reply_style" tools:ignore="MissingTranslation">Reply style</string>
+    <string name="chat_reply_style_connector" tools:ignore="MissingTranslation">Connector line</string>
+    <string name="chat_reply_style_quote" tools:ignore="MissingTranslation">Quote block</string>
+    <string name="chat_reply_style_badge" tools:ignore="MissingTranslation">Inline badge</string>
     <string name="prediction_points_pair" tools:ignore="MissingTranslation">%1$s and %2$s</string>
     <string name="prediction_amount_hint" tools:ignore="MissingTranslation">Points</string>
     <string name="prediction_amount_all" tools:ignore="MissingTranslation">All</string>

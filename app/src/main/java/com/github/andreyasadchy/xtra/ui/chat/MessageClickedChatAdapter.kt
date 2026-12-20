@@ -27,7 +27,10 @@ import com.github.andreyasadchy.xtra.model.chat.StvBadge
 import com.github.andreyasadchy.xtra.model.chat.StvUser
 import com.github.andreyasadchy.xtra.model.chat.TwitchBadge
 import com.github.andreyasadchy.xtra.model.chat.TwitchEmote
+import com.github.andreyasadchy.xtra.ui.view.ChatReplyRenderer
+import com.github.andreyasadchy.xtra.ui.view.ChatReplyStyle
 import com.github.andreyasadchy.xtra.ui.view.NamePaintImageSpan
+import com.github.andreyasadchy.xtra.ui.view.ReplyRowDecorator
 import com.github.andreyasadchy.xtra.util.chat.ChatAdapterUtils
 import java.util.Random
 
@@ -119,10 +122,16 @@ class MessageClickedChatAdapter(
         if (chatMessage == selectedMessage) {
             holder.textView.setBackgroundResource(R.color.chatMessageSelected)
         }
+        val effectiveEmoteSize = if (chatMessage.isReply) {
+            val minPx = (12f * holder.textView.resources.displayMetrics.density).toInt()
+            (emoteSize * ChatReplyRenderer.REPLY_EMOTE_SCALE).toInt().coerceAtLeast(minPx)
+        } else {
+            emoteSize
+        }
         holder.imageBinder.bind({ holder.bind(chatMessage, result.builder) }) { onImageLoaded ->
             ChatAdapterUtils.loadImages(
                 holder.textView, { onImageLoaded() }, result.images, result.imagePaint, result.userName, result.userNameStartIndex,
-                backgroundColor, result.builder, result.translated, emoteSize, badgeSize, emoteQuality, animateGifs, enableOverlayEmotes,
+                backgroundColor, result.builder, result.translated, effectiveEmoteSize, badgeSize, emoteQuality, animateGifs, enableOverlayEmotes,
                 chatMessage, savedColors, useReadableColors, isLightTheme, showLanguageDownloadDialog, false
             )
         }
@@ -251,23 +260,34 @@ class MessageClickedChatAdapter(
 
         val textView = itemView as TextView
         val imageBinder = ChatRowImageBinder(textView::postOnAnimation, textView::removeCallbacks)
+        private val replyDecorator = ReplyRowDecorator(textView)
 
         fun bind(chatMessage: ChatMessage, formattedMessage: SpannableStringBuilder) {
             textView.apply {
                 text = formattedMessage
                 textSize = messageTextSize
                 if (chatMessage.isReply) {
-                    movementMethod = null
-                    maxLines = 2
-                    ellipsize = TextUtils.TruncateAt.END
+                    val replyStyle = svagaContext?.replyStyle ?: ChatReplyStyle.CONNECTOR
+                    val authorColor = ChatReplyRenderer.resolveAuthorColor(
+                        reply = chatMessage.reply,
+                        userColors = userColors,
+                        replyAuthorColors = svagaContext?.replyAuthorColors,
+                        isLightTheme = isLightTheme,
+                        useDarkOverlay = false,
+                    )
+                    replyDecorator.applyReply(
+                        style = replyStyle,
+                        authorColor = authorColor,
+                        isLightTheme = isLightTheme,
+                        useDarkOverlay = false,
+                        baseTextSize = messageTextSize,
+                    )
                     TooltipCompat.setTooltipText(this, chatMessage.replyParent?.message ?: chatMessage.replyParent?.systemMsg)
                     setOnClickListener {
                         chatMessage.replyParent?.let { replyClick(it) }
                     }
                 } else {
-                    movementMethod = LinkMovementMethod.getInstance()
-                    maxLines = Int.MAX_VALUE
-                    ellipsize = null
+                    replyDecorator.resetForMessage(messageTextSize)
                     TooltipCompat.setTooltipText(this, chatMessage.message ?: chatMessage.systemMsg)
                     setOnClickListener {
                         if (selectionStart == -1 && selectionEnd == -1 && chatMessage != selectedMessage) {

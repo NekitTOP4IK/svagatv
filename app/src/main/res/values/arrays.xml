@@ -262,6 +262,18 @@
         <item>7</item>
     </string-array>
 
+    <string-array name="chatReplyStyleEntries">
+        <item>@string/chat_reply_style_connector</item>
+        <item>@string/chat_reply_style_quote</item>
+        <item>@string/chat_reply_style_badge</item>
+    </string-array>
+
+    <string-array name="chatReplyStyleValues">
+        <item>connector</item>
+        <item>quote</item>
+        <item>badge</item>
+    </string-array>
+
     <string-array name="gqlUserLanguageEntries">
         <item>العربية</item>
         <item>American sign language</item>

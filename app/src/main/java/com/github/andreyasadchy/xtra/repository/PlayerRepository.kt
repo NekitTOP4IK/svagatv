@@ -697,6 +697,14 @@ class PlayerRepository @Inject constructor(
         }
     }
 
+    suspend fun loadStvPersonalEmoteSet(networkLibrary: String?, setId: String, useWebp: Boolean): List<Emote> = withContext(Dispatchers.IO) {
+        parseStvEmotes(
+            response = loadStvEmoteSet(networkLibrary, setId).emotes,
+            useWebp = useWebp,
+            source = Emote.PERSONAL_STV,
+        )
+    }
+
     private suspend fun loadStvEmoteSet(networkLibrary: String?, setId: String): StvGlobalResponse {
         val url = stvEmoteSetUrl(setId)
         return when {

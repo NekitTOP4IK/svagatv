@@ -1,7 +1,9 @@
 package com.github.andreyasadchy.xtra.util.chat
 
+import android.util.Log
 import com.github.andreyasadchy.xtra.BuildConfig
 import com.github.andreyasadchy.xtra.util.WebSocket
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -58,6 +60,7 @@ class StvEventApiWebSocket(
 
     interface Listener {
         suspend fun onConnect() {}
+        suspend fun onEmoteSetCreate(body: JSONObject) {}
         suspend fun onEmoteSetUpdate(body: JSONObject) {}
         suspend fun onCosmetic(body: JSONObject) {}
         suspend fun onEntitlement(body: JSONObject) {}
@@ -81,6 +84,7 @@ class StvEventApiWebSocket(
                         val body = data?.optJSONObject("body")
                         if (type != null && body != null) {
                             when (type) {
+                                "emote_set.create" -> listener.onEmoteSetCreate(body)
                                 "emote_set.update" -> listener.onEmoteSetUpdate(body)
                                 "cosmetic.create" -> listener.onCosmetic(body)
                                 "entitlement.create" -> listener.onEntitlement(body)
@@ -98,8 +102,10 @@ class StvEventApiWebSocket(
                         webSocket.disconnect()
                     }
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-
+                Log.w("StvEventApiWS", "Failed to process 7TV Event API message", e)
             }
         }
 

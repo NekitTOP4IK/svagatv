@@ -1074,6 +1074,16 @@ class SettingsActivity : AppCompatActivity() {
     class ChatSettingsFragment : MaterialPreferenceFragment() {
         override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
             setPreferencesFromResource(R.xml.chat_preferences, rootKey)
+            val replyPreview = findPreference<ChatReplyPreviewPreference>("chat_reply_style_preview")
+            val currentReplyStyle = com.github.andreyasadchy.xtra.ui.view.ChatReplyStyle.fromPref(
+                requireContext().prefs().getString(C.CHAT_REPLY_STYLE, com.github.andreyasadchy.xtra.ui.view.ChatReplyStyle.CONNECTOR.prefValue)
+            )
+            replyPreview?.replyStyle = currentReplyStyle
+            findPreference<ListPreference>(C.CHAT_REPLY_STYLE)?.setOnPreferenceChangeListener { _, newValue ->
+                (requireActivity() as? SettingsActivity)?.setResult()
+                replyPreview?.replyStyle = com.github.andreyasadchy.xtra.ui.view.ChatReplyStyle.fromPref(newValue as? String)
+                true
+            }
             findPreference<SeekBarPreference>("chatWidth")?.apply {
                 setOnPreferenceChangeListener { _, newValue ->
                     (requireActivity() as? SettingsActivity)?.setResult()
