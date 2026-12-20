@@ -1,5 +1,7 @@
 package com.github.andreyasadchy.xtra.svagaplus
 
+import android.os.SystemClock
+import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -90,14 +92,18 @@ class SvagaViewerApi @Inject constructor(
         body: JsonObject?,
         parse: (JsonObject) -> T,
     ): SvagaResult<T> = withContext(Dispatchers.IO) {
+        val backend = api.getBackendUrl()
+        val endpoint = "$method $path"
         val request = Request.Builder()
-            .url(api.getBackendUrl() + path)
+            .url(backend + path)
             .header("Accept", "application/json")
             .apply { if (token != null) header("Authorization", "Bearer $token") }
             .method(method, body?.toString()?.toRequestBody(JSON))
             .build()
+        val started = SystemClock.elapsedRealtime()
         try {
             api.httpClient.newCall(request).execute().use { res ->
+                val elapsed = SystemClock.elapsedRealtime() - started
                 val raw = res.body.string()
                 val obj = raw.takeIf { it.isNotBlank() }?.let {
                     try {
@@ -108,12 +114,33 @@ class SvagaViewerApi @Inject constructor(
                 }
                 when {
                     token != null && SvagaAuthManager.isRejectedTokenStatus(res.code) -> SvagaResult.Rejected
-                    !res.isSuccessful -> SvagaViewerParsers.failure(res.code, obj)
+                    !res.isSuccessful -> {
+                        val parsedFailure = SvagaViewerParsers.failure(res.code, obj)
+                        val info = SvagaDiagnostics.fromHttpFailure(
+                            stage = SvagaErrorStage.VIEWER_API,
+                            endpoint = endpoint,
+                            backendUrl = backend,
+                            status = res.code,
+                            serverMessage = parsedFailure.message,
+                            durationMs = elapsed,
+                        )
+                        Log.w(TAG, "endpoint=$endpoint status=${res.code} durationMs=$elapsed kind=${info.kind}")
+                        parsedFailure.copy(diagnostic = info)
+                    }
                     else -> SvagaResult.Ok(parse(obj ?: JsonObject(emptyMap())))
                 }
             }
         } catch (e: Exception) {
-            SvagaResult.Failed(0, null)
+            val elapsed = SystemClock.elapsedRealtime() - started
+            val info = SvagaDiagnostics.fromException(
+                stage = SvagaErrorStage.VIEWER_API,
+                endpoint = endpoint,
+                backendUrl = backend,
+                error = e,
+                durationMs = elapsed,
+            )
+            Log.w(TAG, "endpoint=$endpoint exc=${info.exceptionClass} durationMs=$elapsed kind=${info.kind}")
+            SvagaResult.Failed(status = 0, message = info.userMessage, diagnostic = info)
         }
     }
 
@@ -122,6 +149,7 @@ class SvagaViewerApi @Inject constructor(
     private fun effectsJson(effects: SvagaNameEffects?) = SvagaStyleDraft.effectsJson(effects)
 
     private companion object {
+        const val TAG = "SvagaViewerApi"
         val JSON = "application/json; charset=utf-8".toMediaType()
     }
 }

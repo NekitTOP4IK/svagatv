@@ -1055,6 +1055,9 @@
     <string name="svaga_signin_wait" tools:ignore="MissingTranslation">Signing you in, please wait</string>
     <string name="svaga_signin_hint" tools:ignore="MissingTranslation">Confirm the sign-in on the Twitch page</string>
     <string name="svaga_signin_retry" tools:ignore="MissingTranslation">Try again</string>
+    <string name="svaga_copy_debug" tools:ignore="MissingTranslation">Copy debug info</string>
+    <string name="svaga_debug_copied" tools:ignore="MissingTranslation">Debug info copied</string>
+    <string name="svaga_paste_token_error_title" tools:ignore="MissingTranslation">Could not apply token</string>
     <string name="svaga_signin_denied" tools:ignore="MissingTranslation">Sign-in was cancelled on the Twitch page</string>
     <string name="svaga_signin_state_mismatch" tools:ignore="MissingTranslation">The sign-in response did not match this attempt. Try again.</string>
     <string name="svaga_signin_success" tools:ignore="MissingTranslation">Svaga+: connected as @%1$s</string>
@@ -1169,7 +1172,7 @@
     <string name="svaga_tg_link_action" tools:ignore="MissingTranslation">Link Telegram</string>
     <string name="svaga_tg_later" tools:ignore="MissingTranslation">Later</string>
     <string name="svaga_tg_loading" tools:ignore="MissingTranslation">Opening the Svaga+ page…</string>
-    <string name="svaga_tg_hint" tools:ignore="MissingTranslation">Tap “Link Telegram” on the page. This closes by itself once Telegram is linked.</string>
+    <string name="svaga_tg_hint" tools:ignore="MissingTranslation">Sign in with Twitch and tap “Link Telegram”. This closes by itself once Telegram is linked.</string>
     <string name="svaga_tg_waiting" tools:ignore="MissingTranslation">Confirm in Telegram: press Start in the bot, then come back here.</string>
     <string name="svaga_tg_check" tools:ignore="MissingTranslation">I have linked it</string>
     <string name="svaga_tg_not_yet" tools:ignore="MissingTranslation">Telegram is not linked yet</string>

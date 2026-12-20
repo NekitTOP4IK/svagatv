@@ -21,6 +21,7 @@ import com.github.andreyasadchy.xtra.R
 import com.github.andreyasadchy.xtra.databinding.ActivitySvagaHubBinding
 import com.github.andreyasadchy.xtra.svagaplus.SvagaAuthDialog
 import com.github.andreyasadchy.xtra.svagaplus.SvagaAuthManager
+import com.github.andreyasadchy.xtra.svagaplus.SvagaDiagnosticInfo
 import com.github.andreyasadchy.xtra.svagaplus.SvagaViewerAccount
 import com.github.andreyasadchy.xtra.svagaplus.SvagaViewerRepository
 import com.github.andreyasadchy.xtra.ui.settings.SettingsActivity
@@ -83,7 +84,7 @@ class SvagaHubActivity : AppCompatActivity() {
                     combine(auth.account, auth.reconnectNeeded, repository.state) { account, reconnect, state ->
                         Triple(account, reconnect, state)
                     }.collect { (account, reconnect, state) ->
-                        renderAccount(account, reconnect, state.error)
+                        renderAccount(account, reconnect, state.error, state.errorDiagnostic)
                         binding.loading.isVisible = state.loading
                     }
                 }
@@ -107,7 +108,12 @@ class SvagaHubActivity : AppCompatActivity() {
         lifecycleScope.launch { repository.refresh(force) }
     }
 
-    private fun renderAccount(account: SvagaViewerAccount?, reconnect: Boolean, error: String?) = with(binding) {
+    private fun renderAccount(
+        account: SvagaViewerAccount?,
+        reconnect: Boolean,
+        error: String?,
+        errorDiagnostic: SvagaDiagnosticInfo?,
+    ) = with(binding) {
         val signedIn = account != null
         signedOut.isVisible = !signedIn
         pager.isVisible = signedIn
@@ -129,7 +135,8 @@ class SvagaHubActivity : AppCompatActivity() {
                 getString(R.string.svaga_reconnect_action),
             ) { SvagaAuthDialog.showOnce(supportFragmentManager) }
             signedIn && error == SvagaViewerRepository.ERROR_NETWORK -> showNotice(
-                getString(R.string.svaga_hub_offline_title), getString(R.string.svaga_hub_offline_text),
+                getString(R.string.svaga_hub_offline_title),
+                errorDiagnostic?.userMessage ?: getString(R.string.svaga_hub_offline_text),
                 getString(R.string.svaga_signin_retry),
             ) { refresh(force = true) }
             account != null && !account.telegramLinked -> showNotice(

@@ -39,6 +39,9 @@ class SvagaAuthManager @Inject constructor(
     /** True after the server rejected a stored token, until the viewer reconnects or dismisses it. */
     val reconnectNeeded: StateFlow<Boolean> = _reconnectNeeded.asStateFlow()
 
+    private val _lastDiagnostic = MutableStateFlow<SvagaDiagnosticInfo?>(null)
+    val lastDiagnostic: StateFlow<SvagaDiagnosticInfo?> = _lastDiagnostic.asStateFlow()
+
     init {
         if (currentToken != null) {
             scope.launch {
@@ -47,18 +50,44 @@ class SvagaAuthManager @Inject constructor(
         }
     }
 
+    fun getBackendUrl(): String = api.getBackendUrl()
+
     fun getViewerConnectUrl(): String = "${api.getBackendUrl()}/viewer-connect"
 
     fun getRedirectUri(): String = "${api.getBackendUrl()}/viewer-connect"
+
+    fun recordDiagnostic(info: SvagaDiagnosticInfo) {
+        _lastDiagnostic.value = info
+    }
+
+    fun formatDiagnosticReport(info: SvagaDiagnosticInfo): String = SvagaDiagnostics.formatReport(info)
 
     /** Rejects an authorize link that is not Twitch's or would send the code to another redirect. */
     suspend fun beginSignIn(): Result<SvagaSignInRequest> {
         val redirectUri = getRedirectUri()
         val state = SvagaOAuth.newState()
-        val url = api.getTwitchAuthorizeUrl(redirectUri, state)
-            ?: return Result.failure(IllegalStateException("Не удалось получить ссылку входа Twitch. Проверьте соединение и попробуйте ещё раз"))
+        val url = when (val res = api.getTwitchAuthorizeUrl(redirectUri, state)) {
+            is SvagaApiCallResult.Ok -> res.value
+            is SvagaApiCallResult.Err -> {
+                recordDiagnostic(res.info)
+                return Result.failure(SvagaAuthException(res.info))
+            }
+        }
         if (!SvagaOAuth.isTrustedAuthorizeUrl(url, redirectUri, state)) {
-            return Result.failure(IllegalStateException("Сервер Свага+ вернул неожиданную ссылку входа"))
+            val info = SvagaDiagnosticInfo(
+                stage = SvagaErrorStage.AUTHORIZE_URL,
+                kind = SvagaErrorKind.UNTRUSTED_AUTH_URL,
+                userMessage = SvagaDiagnostics.userMessageFor(
+                    SvagaErrorKind.UNTRUSTED_AUTH_URL,
+                    SvagaErrorStage.AUTHORIZE_URL,
+                ),
+                endpoint = "GET /api/auth/twitch/authorize-url",
+                backendHost = SvagaDiagnostics.sanitizeHost(api.getBackendUrl()),
+                webViewUrl = SvagaDiagnostics.sanitizeUrl(url),
+                detail = "untrusted authorize url or mismatched redirect/state",
+            )
+            recordDiagnostic(info)
+            return Result.failure(SvagaAuthException(info))
         }
         return Result.success(SvagaSignInRequest(authorizeUrl = url, redirectUri = redirectUri, state = state))
     }
@@ -68,20 +97,38 @@ class SvagaAuthManager @Inject constructor(
     }
 
     suspend fun completeOAuthCode(code: String, redirectUri: String = getRedirectUri()): Result<SvagaViewerAccount> {
-        val token = api.linkViewerTwitch(code, redirectUri)
-            ?: return Result.failure(IllegalStateException("Не удалось обменять код авторизации Свага+"))
+        val token = when (val res = api.linkViewerTwitch(code, redirectUri)) {
+            is SvagaApiCallResult.Ok -> res.value
+            is SvagaApiCallResult.Err -> {
+                recordDiagnostic(res.info)
+                return Result.failure(SvagaAuthException(res.info))
+            }
+        }
         return saveAndHydrateToken(token)
     }
 
     suspend fun saveAndHydrateToken(rawToken: String): Result<SvagaViewerAccount> {
         val cleanToken = rawToken.trim().removePrefix("Bearer ").trim()
         if (cleanToken.isEmpty()) {
-            return Result.failure(IllegalArgumentException("Пустой токен"))
+            val info = SvagaDiagnosticInfo(
+                stage = SvagaErrorStage.VERIFY_TOKEN,
+                kind = SvagaErrorKind.EMPTY_TOKEN,
+                userMessage = SvagaDiagnostics.userMessageFor(
+                    SvagaErrorKind.EMPTY_TOKEN,
+                    SvagaErrorStage.VERIFY_TOKEN,
+                ),
+                backendHost = SvagaDiagnostics.sanitizeHost(api.getBackendUrl()),
+            )
+            recordDiagnostic(info)
+            return Result.failure(SvagaAuthException(info))
         }
-        val (me, status) = api.getViewerMe(cleanToken)
-        if (me == null) {
-            if (isRejectedTokenStatus(status)) clearAccount()
-            return Result.failure(IllegalStateException("Токен отклонён сервером Свага+ ($status)"))
+        val me = when (val res = api.getViewerMe(cleanToken)) {
+            is SvagaApiCallResult.Ok -> res.value
+            is SvagaApiCallResult.Err -> {
+                recordDiagnostic(res.info)
+                if (res.info.httpStatus?.let(::isRejectedTokenStatus) == true) clearAccount()
+                return Result.failure(SvagaAuthException(res.info))
+            }
         }
         persistAccount(me)
         _account.value = me
@@ -94,18 +141,22 @@ class SvagaAuthManager @Inject constructor(
 
     suspend fun refreshAccount(): SvagaViewerAccount? {
         val token = currentToken ?: return null
-        val (me, status) = api.getViewerMe(token)
-        if (me != null) {
-            persistAccount(me)
-            _account.value = me
-            aliasManager.syncWithServer(token)
-            return me
+        return when (val res = api.getViewerMe(token)) {
+            is SvagaApiCallResult.Ok -> {
+                persistAccount(res.value)
+                _account.value = res.value
+                aliasManager.syncWithServer(token)
+                res.value
+            }
+            is SvagaApiCallResult.Err -> {
+                recordDiagnostic(res.info)
+                if (res.info.httpStatus?.let(::isRejectedTokenStatus) == true) {
+                    clearAccount()
+                    setReconnectFlag(true)
+                }
+                _account.value
+            }
         }
-        if (isRejectedTokenStatus(status)) {
-            clearAccount()
-            setReconnectFlag(true)
-        }
-        return _account.value
     }
 
     fun logout() {

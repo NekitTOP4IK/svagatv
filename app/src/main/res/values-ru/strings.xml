@@ -772,6 +772,9 @@
     <string name="svaga_signin_wait">Идёт авторизация, подожди пожалуйста</string>
     <string name="svaga_signin_hint">Подтвердите вход на странице Twitch</string>
     <string name="svaga_signin_retry">Повторить</string>
+    <string name="svaga_copy_debug">Копировать отладку</string>
+    <string name="svaga_debug_copied">Отладочная информация скопирована</string>
+    <string name="svaga_paste_token_error_title">Не удалось подключить токен</string>
     <string name="svaga_signin_denied">Вход отменён на странице Twitch</string>
     <string name="svaga_signin_state_mismatch">Ответ входа не совпал с этой попыткой. Попробуйте ещё раз.</string>
     <string name="svaga_signin_success">Свага+: подключён @%1$s</string>
@@ -942,7 +945,7 @@
     <string name="svaga_tg_link_action">Привязать Telegram</string>
     <string name="svaga_tg_later">Позже</string>
     <string name="svaga_tg_loading">Открываем страницу Сваги+…</string>
-    <string name="svaga_tg_hint">Нажмите «Привязать Telegram» на странице. Окно закроется само, когда привязка пройдёт.</string>
+    <string name="svaga_tg_hint">Войдите через Twitch и нажмите «Привязать Telegram». Окно закроется само, когда привязка пройдёт.</string>
     <string name="svaga_tg_waiting">Подтвердите в Telegram: нажмите «Старт» у бота и вернитесь сюда.</string>
     <string name="svaga_tg_check">Я привязал</string>
     <string name="svaga_tg_not_yet">Telegram пока не привязан</string>

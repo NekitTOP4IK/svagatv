@@ -167,6 +167,7 @@ sealed class SvagaResult<out T> {
         val message: String?,
         val code: String? = null,
         val locked: List<String> = emptyList(),
+        val diagnostic: SvagaDiagnosticInfo? = null,
     ) : SvagaResult<Nothing>()
     data object Rejected : SvagaResult<Nothing>()
     data object NoAccount : SvagaResult<Nothing>()

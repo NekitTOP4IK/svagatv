@@ -16,6 +16,7 @@ data class SvagaHubState(
     val loadedAt: Long = 0L,
     /** A whole-hub problem (no network, session expired); per-section errors are toasts. */
     val error: String? = null,
+    val errorDiagnostic: SvagaDiagnosticInfo? = null,
     val channels: List<SvagaViewerChannel> = emptyList(),
     val presets: List<SvagaColorPreset> = emptyList(),
     val fonts: List<SvagaFontPresetInfo> = emptyList(),
@@ -49,7 +50,7 @@ class SvagaViewerRepository @Inject constructor(
         if (!force && owner == loadedFor && current.loadedAt > System.currentTimeMillis() - FRESH_MS && current.error == null) {
             return@withLock
         }
-        _state.update { it.copy(loading = true, error = null) }
+        _state.update { it.copy(loading = true, error = null, errorDiagnostic = null) }
         val t = token
         coroutineScope {
             val presets = async { api.presets() }
@@ -68,6 +69,10 @@ class SvagaViewerRepository @Inject constructor(
                 fontManager.registerPresets(list.associate { it.id.toString() to it.toRenderPreset() })
             }
             val anyLoaded = results.any { it is SvagaResult.Ok }
+            val firstDiagnostic = results.filterIsInstance<SvagaResult.Failed>().firstNotNullOfOrNull { it.diagnostic }
+            if (!anyLoaded && firstDiagnostic != null) {
+                auth.recordDiagnostic(firstDiagnostic)
+            }
             _state.update { old ->
                 old.copy(
                     loading = false,
@@ -77,6 +82,7 @@ class SvagaViewerRepository @Inject constructor(
                         !anyLoaded -> ERROR_NETWORK
                         else -> null
                     },
+                    errorDiagnostic = if (!anyLoaded) firstDiagnostic else null,
                     presets = presets.await().valueOrNull() ?: old.presets,
                     fonts = fonts.await().valueOrNull() ?: old.fonts,
                     channels = channels.await().valueOrNull() ?: old.channels,

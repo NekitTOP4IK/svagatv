@@ -2,8 +2,11 @@ package com.github.andreyasadchy.xtra.svagaplus
 
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Bitmap
+import android.net.http.SslError
 import android.os.Bundle
 import android.os.Message
 import android.util.TypedValue
@@ -13,8 +16,11 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.SslErrorHandler
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.FrameLayout
@@ -24,6 +30,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.content.ContextCompat.getSystemService
 import androidx.core.content.res.use
 import androidx.core.net.toUri
 import androidx.core.view.isVisible
@@ -47,9 +54,9 @@ import javax.inject.Inject
  * Svaga+ viewer sign-in and Telegram linking.
  *
  * Sign-in catches the Twitch redirect before the Svaga+ site loads, so the one-time code is
- * exchanged exactly once, by the app. Telegram linking loads the same authorize link WITHOUT
- * catching the redirect, because the site shows its Telegram step only right after its own
- * code exchange. The sheet closes once `/viewer/me` reports Telegram as linked.
+ * exchanged exactly once, by the app. Telegram linking opens `/viewer-connect` directly so the
+ * site generates its own OAuth state in sessionStorage and handles the redirect to show its
+ * Telegram step. The sheet closes once `/viewer/me` reports Telegram as linked.
  */
 @AndroidEntryPoint
 class SvagaAuthDialog : DialogFragment() {
@@ -252,7 +259,7 @@ class SvagaAuthDialog : DialogFragment() {
                     // Stays hidden: a viewer who allowed Svaga+ before is redirected without seeing Twitch.
                     webView?.loadUrl(req.authorizeUrl)
                 }
-                .onFailure { showError(it.message ?: getString(R.string.connection_error)) { startSignIn() } }
+                .onFailure { showError(it) { startSignIn() } }
         }
     }
 
@@ -264,9 +271,43 @@ class SvagaAuthDialog : DialogFragment() {
         webView?.stopLoading()
         when (callback) {
             is SvagaOAuth.Callback.Code -> exchange(callback.code, req.redirectUri)
-            is SvagaOAuth.Callback.Denied -> showError(callback.description ?: getString(R.string.svaga_signin_denied)) { startSignIn() }
-            SvagaOAuth.Callback.StateMismatch,
-            SvagaOAuth.Callback.Incomplete -> showError(getString(R.string.svaga_signin_state_mismatch)) { startSignIn() }
+            is SvagaOAuth.Callback.Denied -> {
+                val info = SvagaDiagnosticInfo(
+                    stage = SvagaErrorStage.OAUTH_CALLBACK,
+                    kind = SvagaErrorKind.OAUTH_DENIED,
+                    userMessage = callback.description ?: getString(R.string.svaga_signin_denied),
+                    backendHost = SvagaDiagnostics.sanitizeHost(authManager.getBackendUrl()),
+                    webViewUrl = SvagaDiagnostics.sanitizeUrl(url),
+                    serverMessage = SvagaDiagnostics.sanitizeText(callback.description),
+                    detail = SvagaDiagnostics.sanitizeText("oauth_error=${callback.error}"),
+                )
+                authManager.recordDiagnostic(info)
+                showError(info.userMessage, info) { startSignIn() }
+            }
+            SvagaOAuth.Callback.StateMismatch -> {
+                val info = SvagaDiagnosticInfo(
+                    stage = SvagaErrorStage.OAUTH_CALLBACK,
+                    kind = SvagaErrorKind.OAUTH_STATE_MISMATCH,
+                    userMessage = getString(R.string.svaga_signin_state_mismatch),
+                    backendHost = SvagaDiagnostics.sanitizeHost(authManager.getBackendUrl()),
+                    webViewUrl = SvagaDiagnostics.sanitizeUrl(url),
+                    detail = "callback state did not match expected state",
+                )
+                authManager.recordDiagnostic(info)
+                showError(info.userMessage, info) { startSignIn() }
+            }
+            SvagaOAuth.Callback.Incomplete -> {
+                val info = SvagaDiagnosticInfo(
+                    stage = SvagaErrorStage.OAUTH_CALLBACK,
+                    kind = SvagaErrorKind.OAUTH_INCOMPLETE,
+                    userMessage = getString(R.string.svaga_signin_state_mismatch),
+                    backendHost = SvagaDiagnostics.sanitizeHost(authManager.getBackendUrl()),
+                    webViewUrl = SvagaDiagnostics.sanitizeUrl(url),
+                    detail = "callback missing code and error",
+                )
+                authManager.recordDiagnostic(info)
+                showError(info.userMessage, info) { startSignIn() }
+            }
         }
         return true
     }
@@ -286,7 +327,7 @@ class SvagaAuthDialog : DialogFragment() {
                         }
                     }
                 }
-                .onFailure { showError(it.message ?: getString(R.string.connection_error)) { startSignIn() } }
+                .onFailure { showError(it) { startSignIn() } }
         }
     }
 
@@ -312,17 +353,11 @@ class SvagaAuthDialog : DialogFragment() {
             startSignIn()
             return
         }
+        callbackHandled = false
         request = null
         waitingForTelegram = false
         showWorking(getString(R.string.svaga_tg_title), getString(R.string.svaga_tg_loading), restart = true)
-        viewLifecycleOwner.lifecycleScope.launch {
-            authManager.beginSignIn()
-                .onSuccess { req ->
-                    // request stays null: the site exchanges this code and shows its Telegram step.
-                    webView?.loadUrl(req.authorizeUrl)
-                }
-                .onFailure { showError(it.message ?: getString(R.string.connection_error)) { startTelegramLink() } }
-        }
+        webView?.loadUrl(authManager.getViewerConnectUrl())
     }
 
     private fun onTelegramLeftToBot() {
@@ -408,9 +443,26 @@ class SvagaAuthDialog : DialogFragment() {
         statusView?.isVisible = true
     }
 
-    private fun showError(text: String, retry: () -> Unit) {
+    private fun showError(error: Throwable, retry: () -> Unit) {
+        val diagnostic = (error as? SvagaAuthException)?.info
+        val text = diagnostic?.userMessage ?: error.message ?: getString(R.string.connection_error)
+        showError(text, diagnostic, retry)
+    }
+
+    private fun showError(text: String, diagnostic: SvagaDiagnosticInfo? = null, retry: () -> Unit) {
         showMessage(titleView?.text?.takeIf { it.isNotEmpty() }?.toString() ?: panelTitle?.text?.toString().orEmpty(), text)
-        showActions(primary = getString(R.string.svaga_signin_retry) to retry, secondary = null)
+        val copyAction = diagnostic?.let { info ->
+            getString(R.string.svaga_copy_debug) to { copyDiagnostic(info) }
+        }
+        showActions(primary = getString(R.string.svaga_signin_retry) to retry, secondary = copyAction)
+    }
+
+    private fun copyDiagnostic(info: SvagaDiagnosticInfo) {
+        val ctx = context ?: return
+        val clipboard = getSystemService(ctx, ClipboardManager::class.java) ?: return
+        val report = authManager.formatDiagnosticReport(info)
+        clipboard.setPrimaryClip(ClipData.newPlainText("svaga_debug_report", report))
+        toast(getString(R.string.svaga_debug_copied))
     }
 
     private fun revealPage(url: String) {
@@ -488,6 +540,71 @@ class SvagaAuthDialog : DialogFragment() {
         override fun doUpdateVisitedHistory(view: WebView, url: String, isReload: Boolean) {
             // The site routes to /viewer/settings once Telegram is linked (client-side navigation).
             if (linkMode && SvagaTelegramLinks.isViewerSettingsPage(url)) checkTelegramLinked()
+        }
+
+        override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+            if (!request.isForMainFrame || callbackHandled) return
+            val failingUrl = request.url.toString()
+            if (handleRedirect(failingUrl)) return
+            val stage = if (linkMode) SvagaErrorStage.TELEGRAM_LINK else SvagaErrorStage.WEBVIEW_AUTH
+            val kind = when (error.errorCode) {
+                ERROR_TIMEOUT -> SvagaErrorKind.TIMEOUT
+                ERROR_HOST_LOOKUP -> SvagaErrorKind.DNS
+                ERROR_FAILED_SSL_HANDSHAKE -> SvagaErrorKind.SSL
+                else -> SvagaErrorKind.WEBVIEW_ERROR
+            }
+            val info = SvagaDiagnosticInfo(
+                stage = stage,
+                kind = kind,
+                userMessage = SvagaDiagnostics.userMessageFor(kind, stage),
+                backendHost = SvagaDiagnostics.sanitizeHost(authManager.getBackendUrl()),
+                webViewUrl = SvagaDiagnostics.sanitizeUrl(failingUrl),
+                webViewErrorCode = error.errorCode,
+                detail = SvagaDiagnostics.sanitizeText(error.description?.toString()),
+            )
+            authManager.recordDiagnostic(info)
+            view.stopLoading()
+            showError(info.userMessage, info) { if (linkMode) startTelegramLink() else startSignIn() }
+        }
+
+        override fun onReceivedHttpError(
+            view: WebView,
+            request: WebResourceRequest,
+            errorResponse: WebResourceResponse,
+        ) {
+            if (!request.isForMainFrame || callbackHandled || errorResponse.statusCode < 400) return
+            val failingUrl = request.url.toString()
+            if (handleRedirect(failingUrl)) return
+            val stage = if (linkMode) SvagaErrorStage.TELEGRAM_LINK else SvagaErrorStage.WEBVIEW_AUTH
+            val kind = SvagaDiagnostics.classifyHttp(errorResponse.statusCode, null, stage)
+            val info = SvagaDiagnosticInfo(
+                stage = stage,
+                kind = kind,
+                userMessage = SvagaDiagnostics.userMessageFor(kind, stage, httpStatus = errorResponse.statusCode),
+                backendHost = SvagaDiagnostics.sanitizeHost(authManager.getBackendUrl()),
+                httpStatus = errorResponse.statusCode,
+                webViewUrl = SvagaDiagnostics.sanitizeUrl(failingUrl),
+                detail = SvagaDiagnostics.sanitizeText(errorResponse.reasonPhrase),
+            )
+            authManager.recordDiagnostic(info)
+            showError(info.userMessage, info) { if (linkMode) startTelegramLink() else startSignIn() }
+        }
+
+        override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
+            handler.cancel()
+            if (callbackHandled) return
+            val stage = if (linkMode) SvagaErrorStage.TELEGRAM_LINK else SvagaErrorStage.WEBVIEW_AUTH
+            val info = SvagaDiagnosticInfo(
+                stage = stage,
+                kind = SvagaErrorKind.SSL,
+                userMessage = SvagaDiagnostics.userMessageFor(SvagaErrorKind.SSL, stage),
+                backendHost = SvagaDiagnostics.sanitizeHost(authManager.getBackendUrl()),
+                webViewUrl = SvagaDiagnostics.sanitizeUrl(error.url),
+                webViewErrorCode = error.primaryError,
+                detail = "ssl_primary_error=${error.primaryError}",
+            )
+            authManager.recordDiagnostic(info)
+            showError(info.userMessage, info) { if (linkMode) startTelegramLink() else startSignIn() }
         }
 
         private fun route(url: String): Boolean = handleRedirect(url) || routeExternal(url)

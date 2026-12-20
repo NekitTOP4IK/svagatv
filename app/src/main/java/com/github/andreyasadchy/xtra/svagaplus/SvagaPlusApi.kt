@@ -1,6 +1,8 @@
 package com.github.andreyasadchy.xtra.svagaplus
 
 import android.content.Context
+import android.os.SystemClock
+import android.util.Log
 import com.github.andreyasadchy.xtra.devtools.DevTools
 import com.github.andreyasadchy.xtra.util.prefs
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -37,12 +39,31 @@ class SvagaPlusApi @Inject constructor(
     baseOkHttpClient: OkHttpClient,
     private val json: Json,
 ) {
-    /** Shared with [SvagaViewerApi]: same timeouts and debug interceptors. */
+    /** Shared with [SvagaViewerApi]: same timeouts, client headers and debug interceptors. */
     internal val httpClient: OkHttpClient = baseOkHttpClient.newBuilder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(10, TimeUnit.SECONDS)
-        .writeTimeout(8, TimeUnit.SECONDS)
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .writeTimeout(10, TimeUnit.SECONDS)
+        .addInterceptor { chain ->
+            val original = chain.request()
+            val builder = original.newBuilder()
+            SvagaDiagnostics.clientHeaderValue()?.let { client ->
+                if (original.header(HEADER_SVAGA_CLIENT) == null) {
+                    builder.header(HEADER_SVAGA_CLIENT, client)
+                }
+            }
+            if (original.header("User-Agent") == null) {
+                builder.header("User-Agent", SvagaDiagnostics.userAgentValue())
+            }
+            chain.proceed(builder.build())
+        }
         .apply { DevTools.svagaInterceptors(context).forEach(::addInterceptor) }
+        .build()
+
+    private val authHttpClient: OkHttpClient = httpClient.newBuilder()
+        .connectTimeout(15, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
+        .writeTimeout(15, TimeUnit.SECONDS)
         .build()
 
     fun getBackendUrl(): String =
@@ -310,76 +331,254 @@ class SvagaPlusApi @Inject constructor(
         }
     }
 
-    suspend fun getViewerMe(token: String): Pair<SvagaViewerAccount?, Int> = withContext(Dispatchers.IO) {
+    suspend fun getViewerMe(token: String): SvagaApiCallResult<SvagaViewerAccount> = withContext(Dispatchers.IO) {
+        val backend = getBackendUrl()
+        val endpoint = "GET /api/viewer/me"
         val req = Request.Builder()
-            .url("${getBackendUrl()}/api/viewer/me")
+            .url("$backend/api/viewer/me")
             .header("Accept", "application/json")
             .header("Authorization", "Bearer $token")
             .build()
+        val started = SystemClock.elapsedRealtime()
         try {
-            httpClient.newCall(req).execute().use { res ->
-                if (!res.isSuccessful) return@use null to res.code
-                val bodyObj = res.body.string().let(::parseJsonObjectOrNull) ?: return@use null to res.code
+            authHttpClient.newCall(req).execute().use { res ->
+                val elapsed = SystemClock.elapsedRealtime() - started
+                val raw = res.body.string()
+                val bodyObj = parseJsonObjectOrNull(raw)
+                val serverMsg = extractServerMessage(bodyObj)
+                if (!res.isSuccessful) {
+                    val info = SvagaDiagnostics.fromHttpFailure(
+                        stage = SvagaErrorStage.VERIFY_TOKEN,
+                        endpoint = endpoint,
+                        backendUrl = backend,
+                        status = res.code,
+                        serverMessage = serverMsg,
+                        durationMs = elapsed,
+                    )
+                    logAuthFailure(info)
+                    return@use SvagaApiCallResult.Err(info)
+                }
+                if (bodyObj == null) {
+                    val info = SvagaDiagnostics.fromInvalidResponse(
+                        stage = SvagaErrorStage.VERIFY_TOKEN,
+                        endpoint = endpoint,
+                        backendUrl = backend,
+                        status = res.code,
+                        detail = "non-JSON body (${raw.length} chars)",
+                        serverMessage = null,
+                        durationMs = elapsed,
+                    )
+                    logAuthFailure(info)
+                    return@use SvagaApiCallResult.Err(info)
+                }
                 val data = unwrapDataObject(bodyObj) ?: bodyObj
                 val login = data["twitch_username"]?.jsonPrimitive?.contentOrNull?.trim()
-                    ?: return@use null to res.code
+                if (login.isNullOrEmpty()) {
+                    val info = SvagaDiagnostics.fromInvalidResponse(
+                        stage = SvagaErrorStage.VERIFY_TOKEN,
+                        endpoint = endpoint,
+                        backendUrl = backend,
+                        status = res.code,
+                        detail = "missing twitch_username in response",
+                        serverMessage = serverMsg,
+                        durationMs = elapsed,
+                    )
+                    logAuthFailure(info)
+                    return@use SvagaApiCallResult.Err(info)
+                }
                 val telegramLinked = data["telegram_linked"]?.jsonPrimitive?.booleanOrNull
                     ?: data["is_linked"]?.jsonPrimitive?.booleanOrNull
                     ?: false
-                SvagaViewerAccount(
-                    token = token,
-                    twitchLogin = login,
-                    avatarUrl = resolveAbsoluteUrl(data["avatar_url"]?.jsonPrimitive?.contentOrNull),
-                    telegramLinked = telegramLinked,
-                    colorBanned = data["color_banned"]?.jsonPrimitive?.booleanOrNull == true,
-                    colorBanReason = data["color_ban_reason"]?.jsonPrimitive?.contentOrNull,
-                    lastCheckedAt = System.currentTimeMillis(),
-                ) to res.code
+                SvagaApiCallResult.Ok(
+                    value = SvagaViewerAccount(
+                        token = token,
+                        twitchLogin = login,
+                        avatarUrl = resolveAbsoluteUrl(data["avatar_url"]?.jsonPrimitive?.contentOrNull),
+                        telegramLinked = telegramLinked,
+                        colorBanned = data["color_banned"]?.jsonPrimitive?.booleanOrNull == true,
+                        colorBanReason = data["color_ban_reason"]?.jsonPrimitive?.contentOrNull,
+                        lastCheckedAt = System.currentTimeMillis(),
+                    ),
+                    statusCode = res.code,
+                    durationMs = elapsed,
+                )
             }
-        } catch (_: Exception) {
-            null to 0
+        } catch (e: Exception) {
+            val elapsed = SystemClock.elapsedRealtime() - started
+            val info = SvagaDiagnostics.fromException(
+                stage = SvagaErrorStage.VERIFY_TOKEN,
+                endpoint = endpoint,
+                backendUrl = backend,
+                error = e,
+                durationMs = elapsed,
+            )
+            logAuthFailure(info)
+            SvagaApiCallResult.Err(info)
         }
     }
 
-    suspend fun getTwitchAuthorizeUrl(redirectUri: String, state: String): String? = withContext(Dispatchers.IO) {
-        val baseUrl = "${getBackendUrl()}/api/auth/twitch/authorize-url".toHttpUrlOrNull() ?: return@withContext null
+    suspend fun getTwitchAuthorizeUrl(redirectUri: String, state: String): SvagaApiCallResult<String> = withContext(Dispatchers.IO) {
+        val backend = getBackendUrl()
+        val endpoint = "GET /api/auth/twitch/authorize-url"
+        val baseUrl = "$backend/api/auth/twitch/authorize-url".toHttpUrlOrNull()
+            ?: return@withContext SvagaApiCallResult.Err(
+                SvagaDiagnostics.fromInvalidResponse(
+                    stage = SvagaErrorStage.AUTHORIZE_URL,
+                    endpoint = endpoint,
+                    backendUrl = backend,
+                    status = 0,
+                    detail = "invalid backend URL",
+                    serverMessage = null,
+                    durationMs = 0L,
+                )
+            )
         val url = baseUrl.newBuilder()
             .addQueryParameter("redirect_uri", redirectUri)
             .addQueryParameter("state", state)
             .build()
         val req = Request.Builder().url(url).header("Accept", "application/json").build()
+        val started = SystemClock.elapsedRealtime()
         try {
-            httpClient.newCall(req).execute().use { res ->
-                if (!res.isSuccessful) return@use null
-                val bodyObj = res.body.string().let(::parseJsonObjectOrNull) ?: return@use null
-                if (bodyObj["success"]?.jsonPrimitive?.booleanOrNull != true) return@use null
-                bodyObj["url"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            authHttpClient.newCall(req).execute().use { res ->
+                val elapsed = SystemClock.elapsedRealtime() - started
+                val raw = res.body.string()
+                val bodyObj = parseJsonObjectOrNull(raw)
+                val serverMsg = extractServerMessage(bodyObj)
+                if (!res.isSuccessful) {
+                    val info = SvagaDiagnostics.fromHttpFailure(
+                        stage = SvagaErrorStage.AUTHORIZE_URL,
+                        endpoint = endpoint,
+                        backendUrl = backend,
+                        status = res.code,
+                        serverMessage = serverMsg,
+                        durationMs = elapsed,
+                    )
+                    logAuthFailure(info)
+                    return@use SvagaApiCallResult.Err(info)
+                }
+                if (bodyObj == null || bodyObj["success"]?.jsonPrimitive?.booleanOrNull != true) {
+                    val info = SvagaDiagnostics.fromInvalidResponse(
+                        stage = SvagaErrorStage.AUTHORIZE_URL,
+                        endpoint = endpoint,
+                        backendUrl = backend,
+                        status = res.code,
+                        detail = if (bodyObj == null) "non-JSON body (${raw.length} chars)" else "success != true",
+                        serverMessage = serverMsg,
+                        durationMs = elapsed,
+                    )
+                    logAuthFailure(info)
+                    return@use SvagaApiCallResult.Err(info)
+                }
+                val authorizeUrl = bodyObj["url"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                if (authorizeUrl == null) {
+                    val info = SvagaDiagnostics.fromInvalidResponse(
+                        stage = SvagaErrorStage.AUTHORIZE_URL,
+                        endpoint = endpoint,
+                        backendUrl = backend,
+                        status = res.code,
+                        detail = "missing url in response",
+                        serverMessage = serverMsg,
+                        durationMs = elapsed,
+                    )
+                    logAuthFailure(info)
+                    return@use SvagaApiCallResult.Err(info)
+                }
+                SvagaApiCallResult.Ok(value = authorizeUrl, statusCode = res.code, durationMs = elapsed)
             }
-        } catch (_: Exception) {
-            null
+        } catch (e: Exception) {
+            val elapsed = SystemClock.elapsedRealtime() - started
+            val info = SvagaDiagnostics.fromException(
+                stage = SvagaErrorStage.AUTHORIZE_URL,
+                endpoint = endpoint,
+                backendUrl = backend,
+                error = e,
+                durationMs = elapsed,
+            )
+            logAuthFailure(info)
+            SvagaApiCallResult.Err(info)
         }
     }
 
-    suspend fun linkViewerTwitch(twitchCode: String, redirectUri: String): String? = withContext(Dispatchers.IO) {
+    suspend fun linkViewerTwitch(twitchCode: String, redirectUri: String): SvagaApiCallResult<String> = withContext(Dispatchers.IO) {
+        val backend = getBackendUrl()
+        val endpoint = "POST /api/auth/twitch/viewer"
         val bodyJson = buildJsonObject {
             put("twitch_code", twitchCode)
             put("redirect_uri", redirectUri)
         }.toString()
         val req = Request.Builder()
-            .url("${getBackendUrl()}/api/auth/twitch/viewer")
+            .url("$backend/api/auth/twitch/viewer")
             .header("Accept", "application/json")
             .post(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
             .build()
+        val started = SystemClock.elapsedRealtime()
         try {
-            httpClient.newCall(req).execute().use { res ->
-                if (!res.isSuccessful) return@use null
-                val bodyObj = res.body.string().let(::parseJsonObjectOrNull) ?: return@use null
-                if (bodyObj["success"]?.jsonPrimitive?.booleanOrNull != true) return@use null
-                bodyObj["token"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+            authHttpClient.newCall(req).execute().use { res ->
+                val elapsed = SystemClock.elapsedRealtime() - started
+                val raw = res.body.string()
+                val bodyObj = parseJsonObjectOrNull(raw)
+                val serverMsg = extractServerMessage(bodyObj)
+                if (!res.isSuccessful) {
+                    val info = SvagaDiagnostics.fromHttpFailure(
+                        stage = SvagaErrorStage.EXCHANGE_CODE,
+                        endpoint = endpoint,
+                        backendUrl = backend,
+                        status = res.code,
+                        serverMessage = serverMsg,
+                        durationMs = elapsed,
+                    )
+                    logAuthFailure(info)
+                    return@use SvagaApiCallResult.Err(info)
+                }
+                if (bodyObj == null || bodyObj["success"]?.jsonPrimitive?.booleanOrNull != true) {
+                    val info = SvagaDiagnostics.fromInvalidResponse(
+                        stage = SvagaErrorStage.EXCHANGE_CODE,
+                        endpoint = endpoint,
+                        backendUrl = backend,
+                        status = res.code,
+                        detail = if (bodyObj == null) "non-JSON body (${raw.length} chars)" else "success != true",
+                        serverMessage = serverMsg,
+                        durationMs = elapsed,
+                    )
+                    logAuthFailure(info)
+                    return@use SvagaApiCallResult.Err(info)
+                }
+                val token = bodyObj["token"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                if (token == null) {
+                    val info = SvagaDiagnostics.fromInvalidResponse(
+                        stage = SvagaErrorStage.EXCHANGE_CODE,
+                        endpoint = endpoint,
+                        backendUrl = backend,
+                        status = res.code,
+                        detail = "missing token in response",
+                        serverMessage = serverMsg,
+                        durationMs = elapsed,
+                    )
+                    logAuthFailure(info)
+                    return@use SvagaApiCallResult.Err(info)
+                }
+                SvagaApiCallResult.Ok(value = token, statusCode = res.code, durationMs = elapsed)
             }
-        } catch (_: Exception) {
-            null
+        } catch (e: Exception) {
+            val elapsed = SystemClock.elapsedRealtime() - started
+            val info = SvagaDiagnostics.fromException(
+                stage = SvagaErrorStage.EXCHANGE_CODE,
+                endpoint = endpoint,
+                backendUrl = backend,
+                error = e,
+                durationMs = elapsed,
+            )
+            logAuthFailure(info)
+            SvagaApiCallResult.Err(info)
         }
+    }
+
+    private fun logAuthFailure(info: SvagaDiagnosticInfo) {
+        Log.w(
+            TAG,
+            "stage=${info.stage.code} kind=${info.kind} status=${info.httpStatus} " +
+                "durationMs=${info.durationMs} exc=${info.exceptionClass} detail=${info.detail}",
+        )
     }
 
     suspend fun fetchServerAliases(token: String): Map<String, String>? = withContext(Dispatchers.IO) {
@@ -588,10 +787,29 @@ class SvagaPlusApi @Inject constructor(
     }
 
     companion object {
+        private const val TAG = "SvagaPlusApi"
+        const val HEADER_SVAGA_CLIENT = "X-SvagaPlus-Client"
         const val DEFAULT_BACKEND_URL = "https://svagaplus.com"
         const val PREF_SVAGA_BACKEND_URL = "svaga_backend_url"
         val BADGE_PAGE_REGEX = Regex("""^/badges/(collectible|service|sub|social)/[A-Za-z0-9-]{1,64}$""")
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+
+        internal fun extractServerMessage(bodyObj: JsonObject?): String? {
+            if (bodyObj == null) return null
+            val detail = bodyObj["detail"]
+            val detailMsg = when (detail) {
+                is JsonObject -> detail["message"]?.jsonPrimitive?.contentOrNull
+                    ?: detail["msg"]?.jsonPrimitive?.contentOrNull
+                is JsonPrimitive -> detail.contentOrNull
+                else -> null
+            }
+            return listOf(
+                bodyObj["message"]?.jsonPrimitive?.contentOrNull,
+                bodyObj["error"]?.jsonPrimitive?.contentOrNull,
+                bodyObj["msg"]?.jsonPrimitive?.contentOrNull,
+                detailMsg,
+            ).firstOrNull { !it.isNullOrBlank() }?.trim()
+        }
 
         private fun encodeSegment(value: String): String =
             URLEncoder.encode(value, Charsets.UTF_8.name()).replace("+", "%20")
