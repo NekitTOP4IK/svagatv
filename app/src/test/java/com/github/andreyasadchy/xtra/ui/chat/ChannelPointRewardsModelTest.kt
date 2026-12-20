@@ -38,6 +38,16 @@ class ChannelPointRewardsModelTest {
         assertFalse(empty.available)
         assertTrue(empty.outOfStock)
     }
+    @Test fun `per-stream limits mark rewards as requiring a live stream`() {
+        assertFalse(catalog()!!.rewards.single().requiresLiveStream)
+        val maxStream = catalog(reward.replace("\"isInStock\":true", "\"isInStock\":true,\"maxPerStreamSetting\":{\"isEnabled\":true,\"maxPerStream\":5}"))!!.rewards.single()
+        assertTrue(maxStream.requiresLiveStream)
+        assertTrue(maxStream.available)
+        val maxUser = catalog(reward.replace("\"isInStock\":true", "\"isInStock\":true,\"maxPerUserPerStreamSetting\":{\"isEnabled\":true,\"maxPerUserPerStream\":3}"))!!.rewards.single()
+        assertTrue(maxUser.requiresLiveStream)
+        val disabled = catalog(reward.replace("\"isInStock\":true", "\"isInStock\":true,\"maxPerStreamSetting\":{\"isEnabled\":false,\"maxPerStream\":0},\"maxPerUserPerStreamSetting\":{\"isEnabled\":false,\"maxPerUserPerStream\":0}"))!!.rewards.single()
+        assertFalse(disabled.requiresLiveStream)
+    }
     @Test fun `rewards the streamer switched off are hidden like on Twitch`() {
         assertTrue(catalog(reward.replace("\"isEnabled\":true", "\"isEnabled\":false"))!!.rewards.isEmpty())
     }

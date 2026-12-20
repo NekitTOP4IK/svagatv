@@ -3,7 +3,9 @@ package com.github.andreyasadchy.xtra.ui.chat
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.github.andreyasadchy.xtra.model.gql.chat.ChannelPointRewardRedemptionResponse
 import com.github.andreyasadchy.xtra.model.gql.chat.ChannelPointRewardRedemptionResponse.Outcome
+import com.github.andreyasadchy.xtra.model.gql.chat.ChannelPointRewardRedemptionResponse.RedemptionReason
 import com.github.andreyasadchy.xtra.model.ui.ChannelPointRewardCatalog
 import com.github.andreyasadchy.xtra.model.ui.ChannelPointRewardOption
 import com.github.andreyasadchy.xtra.repository.ChannelPointRewardsRepository
@@ -26,7 +28,7 @@ internal data class ChannelPointRewardsSession(
     fun rewardKey(id: String) = "$accountId:$channelId:$id"
 }
 
-internal enum class RewardNotice { LOGIN, LOAD_FAILED, UNAVAILABLE, INPUT_REQUIRED, INSUFFICIENT, CHANGED, REJECTED, UNKNOWN, SUCCESS }
+internal enum class RewardNotice { LOGIN, LOAD_FAILED, UNAVAILABLE, OFFLINE_ONLY, TEMPORARILY_UNAVAILABLE, INPUT_REQUIRED, INSUFFICIENT, CHANGED, REJECTED, UNKNOWN, SUCCESS }
 internal data class ChannelPointRewardsState(
     val catalog: ChannelPointRewardCatalog? = null,
     val selected: ChannelPointRewardOption? = null,
@@ -96,16 +98,31 @@ class ChannelPointRewardsViewModel @Inject constructor(
 
     internal fun select(reward: ChannelPointRewardOption) {
         val state = _state.value
-        if (state.busy) return
+        if (state.busy || state.notice == RewardNotice.OFFLINE_ONLY || state.notice == RewardNotice.TEMPORARILY_UNAVAILABLE) return
         val catalog = state.catalog
         val current = catalog?.rewards?.find { it.id == reward.id }
+        if (current == null || current != reward) {
+            _state.value = state.copy(selected = null, input = "", notice = RewardNotice.UNAVAILABLE, detail = null)
+            return
+        }
+        if (reward.id in state.blockedRewardIds) {
+            _state.value = state.copy(selected = null, input = "", notice = RewardNotice.UNKNOWN, detail = null)
+            return
+        }
+        if (current.isTemporarilyUnavailable()) {
+            _state.value = state.copy(selected = current, input = "", notice = RewardNotice.TEMPORARILY_UNAVAILABLE, detail = null)
+            return
+        }
+        if (current.available && current.requiresLiveStream && catalog.isChannelLive == false) {
+            _state.value = state.copy(selected = current, input = "", notice = RewardNotice.OFFLINE_ONLY, detail = null)
+            return
+        }
         val notice = when {
-            current == null || current != reward || !current.available -> RewardNotice.UNAVAILABLE
-            reward.id in state.blockedRewardIds -> RewardNotice.UNKNOWN
-            catalog == null || reward.cost > catalog.balance -> RewardNotice.INSUFFICIENT
+            !current.available -> RewardNotice.UNAVAILABLE
+            reward.cost > catalog.balance -> RewardNotice.INSUFFICIENT
             else -> null
         }
-        _state.value = state.copy(selected = if (notice == null) reward else null, input = "", notice = notice)
+        _state.value = state.copy(selected = if (notice == null) reward else null, input = "", notice = notice, detail = null)
     }
 
     internal fun inputChanged(text: String) {
@@ -116,7 +133,7 @@ class ChannelPointRewardsViewModel @Inject constructor(
     internal fun confirm(currentSession: ChannelPointRewardsSession) {
         val state = _state.value
         val reward = state.selected ?: return
-        if (state.busy) return
+        if (state.busy || state.notice == RewardNotice.OFFLINE_ONLY || state.notice == RewardNotice.TEMPORARILY_UNAVAILABLE) return
         if (!currentSession.canRedeem || currentSession != session) {
             open(currentSession)
             return
@@ -140,6 +157,24 @@ class ChannelPointRewardsViewModel @Inject constructor(
                 ensureActive()
                 if (session != currentSession || revision != requestRevision) return@launch
                 val fresh = latest?.rewards?.find { it.id == reward.id }
+                if (latest != null && fresh != null) {
+                    val preflightNotice = when {
+                        fresh.isTemporarilyUnavailable() -> RewardNotice.TEMPORARILY_UNAVAILABLE
+                        fresh.available && fresh.requiresLiveStream && latest.isChannelLive == false -> RewardNotice.OFFLINE_ONLY
+                        else -> null
+                    }
+                    if (preflightNotice != null) {
+                        _state.value = ChannelPointRewardsState(
+                            catalog = latest,
+                            selected = fresh,
+                            input = state.input,
+                            notice = preflightNotice,
+                            blockedRewardIds = blockedIds(currentSession, latest),
+                            detail = null,
+                        )
+                        return@launch
+                    }
+                }
                 val reason = when {
                     latest == null -> RewardNotice.LOAD_FAILED
                     fresh == null || !fresh.available -> RewardNotice.UNAVAILABLE
@@ -168,11 +203,27 @@ class ChannelPointRewardsViewModel @Inject constructor(
                     saveUncertain()
                 }
                 if (session != currentSession || revision != requestRevision) return@launch
+                val detail = if (outcome == Outcome.SUCCESS) null else response.detail()
+                val rejectedNotice = if (outcome == Outcome.REJECTED) {
+                    when (ChannelPointRewardRedemptionResponse.classifyError(detail)) {
+                        RedemptionReason.OFFLINE_ONLY -> RewardNotice.OFFLINE_ONLY
+                        RedemptionReason.TEMPORARILY_UNAVAILABLE -> RewardNotice.TEMPORARILY_UNAVAILABLE
+                        RedemptionReason.OTHER -> RewardNotice.REJECTED
+                    }
+                } else null
+                val keepRewardSelected = rejectedNotice == RewardNotice.OFFLINE_ONLY || rejectedNotice == RewardNotice.TEMPORARILY_UNAVAILABLE
                 _state.value = ChannelPointRewardsState(
+                    catalog = if (keepRewardSelected) state.catalog else null,
+                    selected = if (keepRewardSelected) reward else null,
+                    input = if (keepRewardSelected) state.input else "",
                     // Require a fresh read before another purchase, never invent a balance.
-                    notice = when (outcome) { Outcome.SUCCESS -> RewardNotice.SUCCESS; Outcome.REJECTED -> RewardNotice.REJECTED; Outcome.UNKNOWN -> RewardNotice.UNKNOWN },
+                    notice = when (outcome) {
+                        Outcome.SUCCESS -> RewardNotice.SUCCESS
+                        Outcome.REJECTED -> rejectedNotice
+                        Outcome.UNKNOWN -> RewardNotice.UNKNOWN
+                    },
                     blockedRewardIds = if (outcome == Outcome.UNKNOWN) setOf(reward.id) else emptySet(),
-                    detail = if (outcome == Outcome.SUCCESS) null else response.detail(),
+                    detail = detail,
                 )
             } catch (e: CancellationException) {
                 if (session == currentSession && revision == requestRevision) {
@@ -191,9 +242,21 @@ class ChannelPointRewardsViewModel @Inject constructor(
         if (_state.value.sending) return
         revision++
         job?.cancel()
-        _state.value = _state.value.copy(selected = null, input = "", busy = false)
+        val clearNotice = _state.value.notice in setOf(
+            RewardNotice.INPUT_REQUIRED,
+            RewardNotice.OFFLINE_ONLY,
+            RewardNotice.TEMPORARILY_UNAVAILABLE,
+        )
+        _state.value = _state.value.copy(
+            selected = null,
+            input = "",
+            busy = false,
+            notice = if (clearNotice) null else _state.value.notice,
+            detail = if (clearNotice) null else _state.value.detail,
+        )
     }
 
+    private fun ChannelPointRewardOption.isTemporarilyUnavailable() = paused || outOfStock || cooldownUntil != null
     private suspend fun load(session: ChannelPointRewardsSession) = repository.load(session.networkLibrary, session.headers, session.channelLogin!!)
     private fun blockedIds(session: ChannelPointRewardsSession, catalog: ChannelPointRewardCatalog?) = catalog?.rewards.orEmpty().filter { session.rewardKey(it.id) in uncertain }.map { it.id }.toSet()
     private fun saveUncertain() { savedState[UNCERTAIN] = ArrayList(uncertain) }

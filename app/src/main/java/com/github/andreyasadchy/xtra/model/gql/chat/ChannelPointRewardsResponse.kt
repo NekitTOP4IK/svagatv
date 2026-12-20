@@ -29,6 +29,8 @@ class ChannelPointRewardsResponse(val errors: List<Error>? = null, val data: Dat
         val defaultBackgroundColor: String? = null,
         val image: Image? = null,
         val defaultImage: Image? = null,
+        val maxPerStreamSetting: LimitSetting? = null,
+        val maxPerUserPerStreamSetting: LimitSetting? = null,
     )
     @Serializable class Reward(
         val id: String? = null,
@@ -45,7 +47,10 @@ class ChannelPointRewardsResponse(val errors: List<Error>? = null, val data: Dat
         val backgroundColor: String? = null,
         val image: Image? = null,
         val defaultImage: Image? = null,
+        val maxPerStreamSetting: LimitSetting? = null,
+        val maxPerUserPerStreamSetting: LimitSetting? = null,
     )
+    @Serializable class LimitSetting(val isEnabled: Boolean? = null)
     @Serializable class Image(val url: String? = null, val url2x: String? = null, val url4x: String? = null)
 
     /** Only "Highlight my message": it has its own mutation (SendHighlightedChatMessage). */
@@ -70,6 +75,7 @@ class ChannelPointRewardsResponse(val errors: List<Error>? = null, val data: Dat
                 outOfStock = reward.isInStock == false,
                 cooldownUntil = cooldownUntil,
                 automaticType = reward.type,
+                requiresLiveStream = reward.maxPerStreamSetting?.isEnabled == true || reward.maxPerUserPerStreamSetting?.isEnabled == true,
             )
         }
 
@@ -125,6 +131,7 @@ class ChannelPointRewardsResponse(val errors: List<Error>? = null, val data: Dat
                 outOfStock = reward.isInStock == false,
                 cooldownUntil = cooldownUntil,
                 subOnly = reward.isSubOnly == true,
+                requiresLiveStream = reward.maxPerStreamSetting?.isEnabled == true || reward.maxPerUserPerStreamSetting?.isEnabled == true,
             )
         }.groupBy { it.id }.values.map { duplicates ->
             if (duplicates.size == 1) duplicates.single() else duplicates.first().copy(available = false)
@@ -167,6 +174,7 @@ class ChannelPointRewardRedemptionResponse(val errors: List<Error>? = null, val 
     }
 
     enum class Outcome { SUCCESS, REJECTED, UNKNOWN }
+    enum class RedemptionReason { OFFLINE_ONLY, TEMPORARILY_UNAVAILABLE, OTHER }
 
     companion object {
         /** Twitch refused the request before running the mutation. */
@@ -174,5 +182,72 @@ class ChannelPointRewardRedemptionResponse(val errors: List<Error>? = null, val 
         private const val ALREADY_COMMITTED = "TRANSACTION_ALREADY_COMMITTED"
         /** GraphQL error of a client without a valid Client-Integrity token. */
         const val FAILED_INTEGRITY = "failed integrity check"
+
+        private val OFFLINE_CODES = setOf(
+            "STREAM_NOT_LIVE",
+            "BROADCAST_NOT_LIVE",
+            "CHANNEL_OFFLINE",
+            "BROADCASTER_OFFLINE",
+            "STREAM_OFFLINE",
+            "NOT_LIVE",
+            "CHANNEL_NOT_LIVE",
+            "REQUIRES_LIVE",
+            "LIVE_ONLY",
+        )
+        private val OFFLINE_PHRASES = listOf(
+            "not_live",
+            "not live",
+            "only while live",
+            "only be redeemed while",
+            "while the channel is live",
+            "channel is offline",
+            "stream is offline",
+            "offline",
+            "во время трансляции",
+        )
+        private val UNAVAILABLE_CODES = setOf(
+            "TEMPORARILY_UNAVAILABLE",
+            "REWARD_UNAVAILABLE",
+            "CUSTOM_REWARD_UNAVAILABLE",
+            "REDEMPTION_UNAVAILABLE",
+            "UNAVAILABLE",
+            "NOT_AVAILABLE",
+            "REWARD_PAUSED",
+            "PAUSED",
+            "REWARD_DISABLED",
+            "DISABLED",
+            "GLOBAL_COOLDOWN",
+            "COOLDOWN",
+            "COOLDOWN_IN_EFFECT",
+            "OUT_OF_STOCK",
+            "NOT_IN_STOCK",
+            "MAX_PER_STREAM_REACHED",
+            "MAX_PER_USER_PER_STREAM_REACHED",
+            "QUEUE_FULL",
+            "TOO_MANY_IN_QUEUE",
+            "FEATURE_DISABLED",
+            "NOT_FOUND",
+            "REWARD_NOT_FOUND",
+        )
+        private val UNAVAILABLE_PHRASES = listOf(
+            "temporarily unavailable",
+            "currently unavailable",
+            "unavailable",
+            "not_available",
+            "временно недоступна",
+            "is paused",
+        )
+
+        fun classifyError(detail: String?): RedemptionReason {
+            val raw = detail?.trim().orEmpty()
+            if (raw.isEmpty()) return RedemptionReason.OTHER
+            val upper = raw.uppercase()
+            val lower = raw.lowercase()
+            return when {
+                upper in OFFLINE_CODES || OFFLINE_PHRASES.any { lower.contains(it) } -> RedemptionReason.OFFLINE_ONLY
+                upper in UNAVAILABLE_CODES || UNAVAILABLE_PHRASES.any { lower.contains(it) } -> RedemptionReason.TEMPORARILY_UNAVAILABLE
+                else -> RedemptionReason.OTHER
+            }
+        }
     }
 }

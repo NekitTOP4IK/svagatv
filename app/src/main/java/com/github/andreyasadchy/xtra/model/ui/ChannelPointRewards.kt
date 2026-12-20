@@ -18,6 +18,8 @@ data class ChannelPointRewardOption(
     val subOnly: Boolean = false,
     /** Set for Twitch's built-in rewards (e.g. [AUTO_HIGHLIGHT]); null for the channel's own. */
     val automaticType: String? = null,
+    /** True when Twitch caps redemptions per stream, so offline redemptions fail with STREAM_NOT_LIVE. */
+    val requiresLiveStream: Boolean = false,
 ) {
     companion object {
         const val AUTO_HIGHLIGHT = "SEND_HIGHLIGHTED_MESSAGE"
@@ -30,4 +32,6 @@ data class ChannelPointRewardCatalog(
     /** The broadcaster redeems for free; [balance] is then [Int.MAX_VALUE]. */
     val freeRedemptions: Boolean = false,
     val pointsIconUrl: String? = null,
+    /** null when live status could not be checked; false blocks rewards requiring a live stream upfront. */
+    val isChannelLive: Boolean? = null,
 )

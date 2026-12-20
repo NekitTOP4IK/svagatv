@@ -951,6 +951,8 @@
     <string name="channel_rewards_login" tools:ignore="MissingTranslation">Rewards need a Twitch sign-in through twitch.tv. You signed in another way (phone code or chat-only), and Twitch does not let that spend Channel Points.</string>
     <string name="channel_rewards_load_failed" tools:ignore="MissingTranslation">Rewards could not be loaded. Refresh to try again. No redemption was submitted.</string>
     <string name="channel_rewards_unavailable" tools:ignore="MissingTranslation">This reward is currently unavailable.</string>
+    <string name="channel_rewards_temporarily_unavailable" tools:ignore="MissingTranslation">This reward is temporarily unavailable.</string>
+    <string name="channel_rewards_offline_only" tools:ignore="MissingTranslation">This reward can only be redeemed while the channel is live.</string>
     <string name="channel_rewards_input_required" tools:ignore="MissingTranslation">Enter a message for this reward.</string>
     <string name="channel_rewards_insufficient" tools:ignore="MissingTranslation">Not enough points.</string>
     <string name="channel_rewards_changed" tools:ignore="MissingTranslation">This reward changed. Review its current details before confirming again.</string>
@@ -973,6 +975,7 @@
     <string name="channel_rewards_paused" tools:ignore="MissingTranslation">Paused</string>
     <string name="channel_rewards_out_of_stock" tools:ignore="MissingTranslation">Sold out</string>
     <string name="channel_rewards_cooldown" tools:ignore="MissingTranslation">Cooling down</string>
+    <string name="channel_rewards_cooldown_until" tools:ignore="MissingTranslation">This reward is on cooldown. %1$s left.</string>
     <string name="content_label_title" tools:ignore="MissingTranslation">Intended for certain audiences</string>
     <string name="content_label_contains" tools:ignore="MissingTranslation">May contain: %1$s</string>
     <string name="streamer_panel_follow" tools:ignore="MissingTranslation">Following</string>
@@ -1229,13 +1232,13 @@
     <string name="remove_favorite_emote" tools:ignore="MissingTranslation">Remove from Favorites</string>
     <string name="chat_zebra_stripes" tools:ignore="MissingTranslation">Alternating message backgrounds</string>
     <string name="chat_swipe_to_reply" tools:ignore="MissingTranslation">Swipe message left to reply</string>
-    <string name="prediction_label" tools:ignore="MissingTranslation">Channel points prediction</string>
-    <string name="prediction_button" tools:ignore="MissingTranslation">Predict</string>
-    <string name="prediction_total" tools:ignore="MissingTranslation">Total</string>
     <string name="chat_reply_style" tools:ignore="MissingTranslation">Reply style</string>
     <string name="chat_reply_style_connector" tools:ignore="MissingTranslation">Connector line</string>
     <string name="chat_reply_style_quote" tools:ignore="MissingTranslation">Quote block</string>
     <string name="chat_reply_style_badge" tools:ignore="MissingTranslation">Inline badge</string>
+    <string name="prediction_label" tools:ignore="MissingTranslation">Channel points prediction</string>
+    <string name="prediction_button" tools:ignore="MissingTranslation">Predict</string>
+    <string name="prediction_total" tools:ignore="MissingTranslation">Total</string>
     <string name="prediction_points_pair" tools:ignore="MissingTranslation">%1$s and %2$s</string>
     <string name="prediction_amount_hint" tools:ignore="MissingTranslation">Points</string>
     <string name="prediction_amount_all" tools:ignore="MissingTranslation">All</string>

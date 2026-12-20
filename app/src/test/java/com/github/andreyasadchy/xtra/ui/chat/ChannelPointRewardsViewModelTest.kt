@@ -202,4 +202,89 @@ class ChannelPointRewardsViewModelTest {
         assertEquals(RewardNotice.SUCCESS, vm.state.value.notice)
         verify(repository, times(1)).redeem(any(), any(), any(), anyOrNull(), any())
     }
+    @Test fun `offline and temporarily unavailable rejections keep reward selected and block replay`() = runTest {
+        assertEquals(ChannelPointRewardRedemptionResponse.RedemptionReason.OFFLINE_ONLY, ChannelPointRewardRedemptionResponse.classifyError("STREAM_NOT_LIVE"))
+        assertEquals(ChannelPointRewardRedemptionResponse.RedemptionReason.OFFLINE_ONLY, ChannelPointRewardRedemptionResponse.classifyError("CHANNEL_OFFLINE"))
+        assertEquals(ChannelPointRewardRedemptionResponse.RedemptionReason.OFFLINE_ONLY, ChannelPointRewardRedemptionResponse.classifyError("This reward can only be redeemed while live"))
+        assertEquals(ChannelPointRewardRedemptionResponse.RedemptionReason.TEMPORARILY_UNAVAILABLE, ChannelPointRewardRedemptionResponse.classifyError("REWARD_PAUSED"))
+        assertEquals(ChannelPointRewardRedemptionResponse.RedemptionReason.TEMPORARILY_UNAVAILABLE, ChannelPointRewardRedemptionResponse.classifyError("Награда временно недоступна"))
+        assertEquals(ChannelPointRewardRedemptionResponse.RedemptionReason.OTHER, ChannelPointRewardRedemptionResponse.classifyError("failed integrity check"))
+
+        for ((code, expected) in listOf("STREAM_NOT_LIVE" to RewardNotice.OFFLINE_ONLY, "TEMPORARILY_UNAVAILABLE" to RewardNotice.TEMPORARILY_UNAVAILABLE)) {
+            vm = ChannelPointRewardsViewModel(repository, saved, sessions)
+            reset(repository)
+            ready()
+            whenever(repository.redeem(any(), any(), any(), anyOrNull(), any())).thenReturn(ChannelPointRewardRedemptionResponse.refused(code))
+            vm.confirm(session)
+            advanceUntilIdle()
+            assertEquals(expected, vm.state.value.notice)
+            assertEquals(reward, vm.state.value.selected)
+            assertEquals(code, vm.state.value.detail)
+            vm.confirm(session)
+            advanceUntilIdle()
+            verify(repository, times(1)).redeem(any(), any(), any(), anyOrNull(), any())
+            vm.cancelSelection()
+            assertNull(vm.state.value.selected)
+            assertNull(vm.state.value.notice)
+        }
+    }
+    @Test fun `offline channel blocks only rewards requiring a live stream`() = runTest {
+        val liveOnly = reward.copy(id = "live", requiresLiveStream = true)
+        val alwaysOn = reward.copy(id = "always", requiresLiveStream = false)
+        whenever(repository.load("OkHttp", session.headers, "streamer"))
+            .thenReturn(catalog.copy(rewards = listOf(liveOnly, alwaysOn), isChannelLive = false))
+        whenever(repository.redeem(any(), any(), any(), anyOrNull(), any())).thenReturn(success())
+        vm.open(session)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        vm.select(liveOnly)
+        assertEquals(liveOnly, vm.state.value.selected)
+        assertEquals(RewardNotice.OFFLINE_ONLY, vm.state.value.notice)
+        assertNull(vm.state.value.detail)
+        vm.confirm(session)
+        advanceUntilIdle()
+        verify(repository, never()).redeem(any(), any(), any(), anyOrNull(), any())
+
+        vm.cancelSelection()
+        vm.select(alwaysOn)
+        assertEquals(alwaysOn, vm.state.value.selected)
+        assertNull(vm.state.value.notice)
+        vm.inputChanged("Works offline")
+        vm.confirm(session)
+        advanceUntilIdle()
+        verify(repository, times(1)).redeem(eq(session.headers), eq("channel"), eq(alwaysOn), eq("Works offline"), any())
+        assertEquals(RewardNotice.SUCCESS, vm.state.value.notice)
+    }
+    @Test fun `paused out of stock and cooldown rewards show unavailable plate upfront`() = runTest {
+        val paused = reward.copy(id = "paused", available = false, paused = true)
+        val outOfStock = reward.copy(id = "stock", available = false, outOfStock = true)
+        val cooling = reward.copy(id = "cool", available = false, cooldownUntil = System.currentTimeMillis() + 60_000L)
+        whenever(repository.load("OkHttp", session.headers, "streamer"))
+            .thenReturn(catalog.copy(rewards = listOf(paused, outOfStock, cooling), isChannelLive = true))
+        vm.open(session)
+        dispatcher.scheduler.advanceUntilIdle()
+
+        for (item in listOf(paused, outOfStock, cooling)) {
+            vm.select(item)
+            assertEquals(item, vm.state.value.selected)
+            assertEquals(RewardNotice.TEMPORARILY_UNAVAILABLE, vm.state.value.notice)
+            assertNull(vm.state.value.detail)
+            vm.confirm(session)
+            advanceUntilIdle()
+            vm.cancelSelection()
+        }
+        verify(repository, never()).redeem(any(), any(), any(), anyOrNull(), any())
+    }
+    @Test fun `reward transitioning to cooldown during preflight shows plate without spending`() = runTest {
+        ready()
+        val cooling = reward.copy(available = false, cooldownUntil = System.currentTimeMillis() + 120_000L)
+        whenever(repository.load("OkHttp", session.headers, "streamer"))
+            .thenReturn(catalog.copy(rewards = listOf(cooling)))
+        vm.confirm(session)
+        advanceUntilIdle()
+        assertEquals(cooling, vm.state.value.selected)
+        assertEquals(RewardNotice.TEMPORARILY_UNAVAILABLE, vm.state.value.notice)
+        assertNull(vm.state.value.detail)
+        verify(repository, never()).redeem(any(), any(), any(), anyOrNull(), any())
+    }
 }

@@ -200,12 +200,37 @@ class ChannelPointsDialog : BottomSheetDialogFragment(), IntegrityDialog.Callbac
                 },
             ).joinToString("\n\n")
             binding.summary.isVisible = binding.summary.text.isNotEmpty()
-            binding.inputLayout.isVisible = reward.requiresInput
-            binding.input.isEnabled = !state.busy
-            if (binding.input.text?.toString() != state.input) binding.input.setText(state.input)
-            binding.inputLayout.error = if (state.notice == RewardNotice.INPUT_REQUIRED) getString(R.string.channel_rewards_input_required) else null
+            val unavailableNotice = state.notice == RewardNotice.OFFLINE_ONLY || state.notice == RewardNotice.TEMPORARILY_UNAVAILABLE
+            if (unavailableNotice) {
+                binding.inputLayout.isVisible = false
+                binding.rewardNoticePlate.isVisible = true
+                binding.rewardNoticePlate.background = accentBarBackground(NOTICE_ORANGE)
+                val iconRes = if (state.notice == RewardNotice.OFFLINE_ONLY) {
+                    R.drawable.ic_reward_offline
+                } else {
+                    R.drawable.ic_reward_unavailable
+                }
+                binding.rewardNoticeIcon.setImageResource(iconRes)
+                binding.rewardNoticeIcon.imageTintList = ColorStateList.valueOf(NOTICE_ORANGE)
+                binding.rewardNoticeText.text = when {
+                    state.notice == RewardNotice.OFFLINE_ONLY -> getString(R.string.channel_rewards_offline_only)
+                    reward.cooldownUntil != null -> {
+                        val remainingSeconds = ((reward.cooldownUntil - System.currentTimeMillis()) / 1000L).coerceAtLeast(1L)
+                        getString(R.string.channel_rewards_cooldown_until, android.text.format.DateUtils.formatElapsedTime(remainingSeconds))
+                    }
+                    else -> getString(R.string.channel_rewards_temporarily_unavailable)
+                }
+                // Код Twitch показываем только в statusCard для непредвиденных ошибок.
+                binding.rewardNoticeDetail.isVisible = false
+            } else {
+                binding.rewardNoticePlate.isVisible = false
+                binding.inputLayout.isVisible = reward.requiresInput
+                binding.input.isEnabled = !state.busy
+                if (binding.input.text?.toString() != state.input) binding.input.setText(state.input)
+                binding.inputLayout.error = if (state.notice == RewardNotice.INPUT_REQUIRED) getString(R.string.channel_rewards_input_required) else null
+            }
             binding.spend.text = getString(R.string.channel_rewards_spend, number.format(reward.cost))
-            binding.spend.isEnabled = !state.busy && (!reward.requiresInput || state.input.isNotBlank())
+            binding.spend.isEnabled = !unavailableNotice && !state.busy && (!reward.requiresInput || state.input.isNotBlank())
             binding.cancel.isEnabled = !state.sending
         }
 
@@ -219,21 +244,27 @@ class ChannelPointsDialog : BottomSheetDialogFragment(), IntegrityDialog.Callbac
 
     private fun renderStatus(state: ChannelPointRewardsState) {
         val binding = binding ?: return
-        val status = when (state.notice) {
-            RewardNotice.LOGIN -> R.string.channel_rewards_login
-            RewardNotice.LOAD_FAILED -> R.string.channel_rewards_load_failed
-            RewardNotice.UNAVAILABLE -> R.string.channel_rewards_unavailable
-            RewardNotice.INPUT_REQUIRED -> null
-            RewardNotice.INSUFFICIENT -> R.string.channel_rewards_insufficient
-            RewardNotice.CHANGED -> R.string.channel_rewards_changed
-            RewardNotice.REJECTED -> if (needsIntegrity(state)) R.string.channel_rewards_integrity else R.string.channel_rewards_rejected
-            RewardNotice.UNKNOWN -> R.string.channel_rewards_unknown
-            RewardNotice.SUCCESS -> R.string.channel_rewards_success
-            null -> when {
-                state.sending -> R.string.channel_rewards_sending
-                state.busy && state.catalog == null -> R.string.channel_rewards_loading
-                state.catalog?.rewards?.isEmpty() == true -> R.string.channel_rewards_empty
-                else -> null
+        val inlineUnavailable = state.selected != null && (state.notice == RewardNotice.OFFLINE_ONLY || state.notice == RewardNotice.TEMPORARILY_UNAVAILABLE)
+        val status = when {
+            inlineUnavailable -> null
+            else -> when (state.notice) {
+                RewardNotice.LOGIN -> R.string.channel_rewards_login
+                RewardNotice.LOAD_FAILED -> R.string.channel_rewards_load_failed
+                RewardNotice.UNAVAILABLE -> R.string.channel_rewards_unavailable
+                RewardNotice.OFFLINE_ONLY -> R.string.channel_rewards_offline_only
+                RewardNotice.TEMPORARILY_UNAVAILABLE -> R.string.channel_rewards_temporarily_unavailable
+                RewardNotice.INPUT_REQUIRED -> null
+                RewardNotice.INSUFFICIENT -> R.string.channel_rewards_insufficient
+                RewardNotice.CHANGED -> R.string.channel_rewards_changed
+                RewardNotice.REJECTED -> if (needsIntegrity(state)) R.string.channel_rewards_integrity else R.string.channel_rewards_rejected
+                RewardNotice.UNKNOWN -> R.string.channel_rewards_unknown
+                RewardNotice.SUCCESS -> R.string.channel_rewards_success
+                null -> when {
+                    state.sending -> R.string.channel_rewards_sending
+                    state.busy && state.catalog == null -> R.string.channel_rewards_loading
+                    state.catalog?.rewards?.isEmpty() == true -> R.string.channel_rewards_empty
+                    else -> null
+                }
             }
         }
         val tone = when (state.notice) {
@@ -320,21 +351,25 @@ class ChannelPointsDialog : BottomSheetDialogFragment(), IntegrityDialog.Callbac
         }
     }
 
-    private fun eventRow(color: Int, icon: Int, title: String?, status: String, total: CharSequence, totalLabel: String, onClick: () -> Unit): View {
-        val context = requireContext()
+    private fun accentBarBackground(color: Int): android.graphics.drawable.LayerDrawable {
         val radius = dp(4).toFloat()
         val tint = android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
             intArrayOf(ColorUtils.setAlphaComponent(color, 0x4D), ColorUtils.setAlphaComponent(color, 0x12)),
-        ).apply { cornerRadius = radius }
+        ).apply { cornerRadii = floatArrayOf(0f, 0f, radius, radius, radius, radius, 0f, 0f) }
         val bar = android.graphics.drawable.GradientDrawable().apply {
             setColor(color)
-            cornerRadii = floatArrayOf(radius, radius, 0f, 0f, 0f, 0f, radius, radius)
         }
-        val background = android.graphics.drawable.LayerDrawable(arrayOf(tint, bar)).apply {
+        return android.graphics.drawable.LayerDrawable(arrayOf(tint, bar)).apply {
             setLayerGravity(1, Gravity.START or Gravity.FILL_VERTICAL)
             setLayerWidth(1, dp(3))
         }
+    }
+
+    private fun eventRow(color: Int, icon: Int, title: String?, status: String, total: CharSequence, totalLabel: String, onClick: () -> Unit): View {
+        val context = requireContext()
+        val radius = dp(4).toFloat()
+        val background = accentBarBackground(color)
         return LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -412,16 +447,21 @@ class ChannelPointsDialog : BottomSheetDialogFragment(), IntegrityDialog.Callbac
         rewards.chunked(COLUMNS).forEach { rowItems ->
             val row = LinearLayout(requireContext()).apply { orientation = LinearLayout.HORIZONTAL }
             rowItems.forEach { option ->
+                val liveBlocked = option.available && option.requiresLiveStream && catalog.isChannelLive == false
+                val temporarilyUnavailable = option.paused || option.outOfStock || option.cooldownUntil != null
+                val blocked = option.id in state.blockedRewardIds
                 val reason = when {
-                    option.id in state.blockedRewardIds -> getString(R.string.channel_rewards_check_twitch)
+                    blocked -> getString(R.string.channel_rewards_check_twitch)
                     option.paused -> getString(R.string.channel_rewards_paused)
                     option.outOfStock -> getString(R.string.channel_rewards_out_of_stock)
                     option.cooldownUntil != null -> getString(R.string.channel_rewards_cooldown)
                     !option.available -> getString(R.string.channel_rewards_unavailable_short)
+                    liveBlocked -> getString(R.string.channel_rewards_unavailable_short)
                     option.cost > catalog.balance -> getString(R.string.channel_rewards_insufficient_short)
                     else -> null
                 }
-                row.addView(tile(option, reason, number, enabled = reason == null && !state.busy), tileParams())
+                val previewable = !blocked && (temporarilyUnavailable || liveBlocked)
+                row.addView(tile(option, reason, number, enabled = !state.busy && (reason == null || previewable)), tileParams())
             }
             repeat(COLUMNS - rowItems.size) { row.addView(View(requireContext()), tileParams()) }
             container.addView(row)
@@ -512,6 +552,7 @@ class ChannelPointsDialog : BottomSheetDialogFragment(), IntegrityDialog.Callbac
         private val DEFAULT_TILE = 0xFF5C16C5.toInt()
         private const val PREDICTION_BLUE = 0xFF387AFF.toInt()
         private const val POLL_PURPLE = 0xFF9147FF.toInt()
+        private const val NOTICE_ORANGE = 0xFFFF4D00.toInt()
         fun newInstance(channelId: String, channelLogin: String) = ChannelPointsDialog().apply {
             arguments = Bundle().apply { putString(CHANNEL_ID, channelId); putString(CHANNEL_LOGIN, channelLogin) }
         }

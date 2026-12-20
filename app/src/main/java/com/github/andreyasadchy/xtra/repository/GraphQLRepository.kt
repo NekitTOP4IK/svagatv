@@ -1429,6 +1429,20 @@ class GraphQLRepository @Inject constructor(
     }
 
     /** Reward catalog operation from thiscallnet/Xtra fbffe56; existing bonus claiming is unchanged. */
+    suspend fun loadChannelIsLive(networkLibrary: String?, headers: Map<String, String>, channelLogin: String): Boolean? = withContext(Dispatchers.IO) {
+        val body = buildJsonObject {
+            put("operationName", "ChannelIsLive")
+            put("query", CHANNEL_IS_LIVE_QUERY)
+            putJsonObject("variables") { put("login", channelLogin) }
+        }.toString()
+        val raw = sendPersistedQuery(networkLibrary, headers, body, okHttpClient.withoutRewardLogging())
+        val root = json.parseToJsonElement(raw) as? kotlinx.serialization.json.JsonObject ?: return@withContext null
+        val user = (root["data"] as? kotlinx.serialization.json.JsonObject)?.get("user") as? kotlinx.serialization.json.JsonObject
+            ?: return@withContext null
+        val stream = user["stream"]
+        stream is kotlinx.serialization.json.JsonObject && stream["id"] != null && stream["id"] !is kotlinx.serialization.json.JsonNull
+    }
+
     suspend fun loadChannelPointRewards(networkLibrary: String?, headers: Map<String, String>, channelLogin: String): com.github.andreyasadchy.xtra.model.gql.chat.ChannelPointRewardsResponse = withContext(Dispatchers.IO) {
         val body = buildJsonObject {
             putJsonObject("extensions") {
@@ -1835,6 +1849,9 @@ private const val PREDICTION_FIELDS = "id title status createdAt predictionWindo
 internal const val CHANNEL_PREDICTION_QUERY =
     "query ChannelPrediction(\$login: String!) { channel(name: \$login) { " +
         "activePredictionEvents { $PREDICTION_FIELDS } lockedPredictionEvents { $PREDICTION_FIELDS } } }"
+
+internal const val CHANNEL_IS_LIVE_QUERY =
+    "query ChannelIsLive(\$login: String!) { user(login: \$login) { stream { id } } }"
 
 internal const val CHANNEL_SUGGESTED_SHELF_QUERY =
     "query ChannelSuggestedShelf(\$login: String!) { user(login: \$login) { channel { home { shelves { streamerShelf { " +

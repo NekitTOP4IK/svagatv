@@ -1,10 +1,14 @@
 package com.github.andreyasadchy.xtra.repository
 
+import android.util.Log
 import com.github.andreyasadchy.xtra.model.gql.chat.ChannelPointRewardRedemptionResponse
 import com.github.andreyasadchy.xtra.model.gql.chat.MakePredictionResponse
 import com.github.andreyasadchy.xtra.model.gql.chat.VoteInPollResponse
 import com.github.andreyasadchy.xtra.model.ui.ChannelPointRewardOption
 import com.github.andreyasadchy.xtra.util.C
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
@@ -37,8 +41,21 @@ class ChannelPointRewardsRepository @Inject constructor(
     internal val mutationClient = okHttpClient.withoutRewardLogging().newBuilder()
         .retryOnConnectionFailure(false).followRedirects(false).followSslRedirects(false).build()
 
-    suspend fun load(networkLibrary: String?, headers: Map<String, String>, channelLogin: String) =
-        graphQLRepository.loadChannelPointRewards(networkLibrary, headers, channelLogin).catalog()
+    suspend fun load(networkLibrary: String?, headers: Map<String, String>, channelLogin: String) = coroutineScope {
+        val catalogDeferred = async { graphQLRepository.loadChannelPointRewards(networkLibrary, headers, channelLogin).catalog() }
+        val isLiveDeferred = async {
+            try {
+                graphQLRepository.loadChannelIsLive(networkLibrary, headers, channelLogin)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w("ChannelRewardsRepo", "Failed to check live status for $channelLogin", e)
+                null
+            }
+        }
+        val catalog = catalogDeferred.await() ?: return@coroutineScope null
+        catalog.copy(isChannelLive = isLiveDeferred.await())
+    }
 
     suspend fun redeem(headers: Map<String, String>, channelId: String, reward: ChannelPointRewardOption, text: String?, transactionId: String): ChannelPointRewardRedemptionResponse {
         require(!headers[C.HEADER_TOKEN].isNullOrBlank())

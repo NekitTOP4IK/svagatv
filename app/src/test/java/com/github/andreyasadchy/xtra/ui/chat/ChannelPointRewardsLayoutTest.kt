@@ -65,4 +65,12 @@ class ChannelPointRewardsLayoutTest {
             }
         }
     }
+    @Test fun `reward notice plate sits inside details and starts hidden`() {
+        val context = context()
+        val binding = DialogChannelPointRewardsBinding.inflate(LayoutInflater.from(context))
+        assertEquals(View.GONE, binding.rewardNoticePlate.visibility)
+        assertEquals(View.GONE, binding.rewardNoticeDetail.visibility)
+        assertEquals(View.ACCESSIBILITY_LIVE_REGION_POLITE, binding.rewardNoticeText.accessibilityLiveRegion)
+        assertSame(binding.details, binding.rewardNoticePlate.parent)
+    }
 }
