@@ -995,7 +995,9 @@ object ChatAdapterUtils {
                     if (!matchTwitchEmotesByName && !twitchEmote.id.isNullOrBlank() && value.isNotBlank() &&
                         seenTwitchEmoteIdsByName != null && seenTwitchEmoteIdsByName.size < MAX_SEEN_TWITCH_EMOTES
                     ) {
-                        seenTwitchEmoteIdsByName.putIfAbsent(value, twitchEmote.id)
+                        if (!seenTwitchEmoteIdsByName.containsKey(value)) {
+                            seenTwitchEmoteIdsByName[value] = twitchEmote.id
+                        }
                     }
                     builder.replace(builderIndex, builderIndex + value.length, ".")
                     builder.setSpan(ForegroundColorSpan(Color.TRANSPARENT), builderIndex, builderIndex + 1, SPAN_EXCLUSIVE_EXCLUSIVE)

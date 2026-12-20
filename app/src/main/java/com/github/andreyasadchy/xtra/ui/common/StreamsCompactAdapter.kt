@@ -1,5 +1,6 @@
 package com.github.andreyasadchy.xtra.ui.common
 
+import android.annotation.SuppressLint
 import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
@@ -46,6 +47,8 @@ class StreamsCompactAdapter(
                 (oldItem.channelId ?: oldItem.channelLogin) == (newItem.channelId ?: newItem.channelLogin)
             }
 
+        // List<String> сравнивается поэлементно по контракту java.util.List.equals; lint видит только интерфейс List.
+        @SuppressLint("DiffUtilEquals")
         override fun areContentsTheSame(oldItem: Stream, newItem: Stream): Boolean =
             oldItem.id == newItem.id &&
                     oldItem.channelId == newItem.channelId &&
