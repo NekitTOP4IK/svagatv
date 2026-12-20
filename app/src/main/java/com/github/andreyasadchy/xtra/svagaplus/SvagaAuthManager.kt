@@ -47,7 +47,7 @@ class SvagaAuthManager @Inject constructor(
     init {
         if (currentToken != null) {
             scope.launch {
-                refreshAccount()
+                refreshAccount(syncAliases = true)
             }
         }
     }
@@ -179,13 +179,14 @@ class SvagaAuthManager @Inject constructor(
         return Result.success(me)
     }
 
-    suspend fun refreshAccount(): SvagaViewerAccount? {
+    // Telegram confirmation polls this every five seconds. Only session setup needs aliases.
+    suspend fun refreshAccount(syncAliases: Boolean = false): SvagaViewerAccount? {
         val token = currentToken ?: return null
         return when (val res = api.getViewerMe(token)) {
             is SvagaApiCallResult.Ok -> {
                 persistAccount(res.value)
                 _account.value = res.value
-                aliasManager.syncWithServer(token)
+                if (syncAliases) aliasManager.syncWithServer(token)
                 res.value
             }
             is SvagaApiCallResult.Err -> {
@@ -209,7 +210,7 @@ class SvagaAuthManager @Inject constructor(
         _reconnectNeeded.value = loadReconnectFlag()
         if (currentToken != null) {
             scope.launch {
-                refreshAccount()
+                refreshAccount(syncAliases = true)
             }
         }
     }

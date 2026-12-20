@@ -1,6 +1,7 @@
 package com.github.andreyasadchy.xtra.svagaplus
 
 import android.content.Context
+import android.os.SystemClock
 import androidx.core.content.edit
 import com.github.andreyasadchy.xtra.util.prefs
 import com.github.andreyasadchy.xtra.util.tokenPrefs
@@ -12,6 +13,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -30,6 +33,9 @@ class SvagaAliasManager @Inject constructor(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val aliasesMap = ConcurrentHashMap<String, String>()
+    private val syncMutex = Mutex()
+    private var lastSession: Pair<String, String>? = null
+    private var nextSyncMs = 0L
     private val _aliases = MutableStateFlow<Map<String, String>>(emptyMap())
     val aliases: StateFlow<Map<String, String>> = _aliases.asStateFlow()
 
@@ -75,33 +81,36 @@ class SvagaAliasManager @Inject constructor(
 
     fun removeAlias(login: String) {
         val normLogin = login.trim().lowercase()
-        val removed = aliasesMap.remove(normLogin) ?: return
+        aliasesMap.remove(normLogin) ?: return
         persistAndPublish()
 
         val token = context.tokenPrefs().getString("svaga_viewer_token", null)
         if (!token.isNullOrBlank()) {
             scope.launch {
-                if (!api.deleteServerAlias(removed, token)) {
-                    api.deleteServerAlias(normLogin, token)
-                }
+                api.deleteServerAlias(normLogin, token)
             }
         }
     }
 
-    suspend fun syncWithServer(token: String) {
-        val serverMap = api.fetchServerAliases(token) ?: return
-        val localOnly = HashMap<String, String>()
-        for ((login, alias) in aliasesMap) {
-            if (!serverMap.containsKey(login)) {
-                localOnly[login] = alias
-            }
+    suspend fun syncWithServer(token: String, force: Boolean = false) = syncMutex.withLock {
+        val session = api.getBackendUrl() to token
+        val now = SystemClock.elapsedRealtime()
+        if (!force && session == lastSession && now < nextSyncMs) return@withLock
+        lastSession = session
+        nextSyncMs = now + RETRY_DELAY_MS
+        val snapshot = getAllAliasesSnapshot()
+        val serverMap = api.fetchServerAliases(token) ?: return@withLock
+        if (api.getBackendUrl() != session.first) return@withLock
+        // Keep edits made while the server snapshot was in flight.
+        for ((login, alias) in serverMap) {
+            if (aliasesMap[login] == snapshot[login]) aliasesMap[login] = alias
         }
-        aliasesMap.putAll(serverMap)
-        persistAndPublish()
-
-        for ((login, alias) in localOnly) {
-            api.upsertServerAlias(login, alias, token)
+        if (aliasesMap != snapshot) persistAndPublish()
+        val missing = snapshot.filter { (login, alias) -> login !in serverMap && aliasesMap[login] == alias }
+        for (batch in missing.entries.chunked(IMPORT_BATCH_SIZE)) {
+            if (api.getBackendUrl() != session.first || !api.importServerAliases(batch, token)) return@withLock
         }
+        nextSyncMs = SystemClock.elapsedRealtime() + SYNC_INTERVAL_MS
     }
 
     fun exportAliasesJson(): String {
@@ -134,7 +143,7 @@ class SvagaAliasManager @Inject constructor(
             persistAndPublish()
             val token = context.tokenPrefs().getString("svaga_viewer_token", null)
             if (!token.isNullOrBlank()) {
-                scope.launch { syncWithServer(token) }
+                scope.launch { syncWithServer(token, force = true) }
             }
         }
         return imported
@@ -169,6 +178,9 @@ class SvagaAliasManager @Inject constructor(
         private const val PREF_SVAGA_ALIASES_JSON = "svaga_aliases_json"
         private const val MAX_ALIAS_LENGTH = 64
         private const val MAX_IMPORT_COUNT = 1000
+        private const val IMPORT_BATCH_SIZE = 200
+        private const val SYNC_INTERVAL_MS = 15 * 60_000L
+        private const val RETRY_DELAY_MS = 30_000L
         private val LOGIN_REGEX = Regex("""^[a-z0-9_]{3,25}$""")
     }
 }

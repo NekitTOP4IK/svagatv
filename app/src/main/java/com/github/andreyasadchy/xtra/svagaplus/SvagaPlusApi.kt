@@ -704,43 +704,31 @@ class SvagaPlusApi @Inject constructor(
             httpClient.newCall(req).execute().use { res ->
                 if (!res.isSuccessful) return@use null
                 val root = json.parseToJsonElement(res.body.string())
-                val unwrapped = if (root is JsonObject && root["data"] != null) root["data"]!! else root
+                if (root is JsonObject && root["success"]?.jsonPrimitive?.booleanOrNull == false) return@use null
+                val data = (root as? JsonObject)?.get("data") ?: root
+                val unwrapped = if (data is JsonObject) {
+                    data["items"] ?: data["aliases"] ?: data.takeIf { obj -> obj.values.all { it is JsonPrimitive && it.isString } }
+                } else data
                 val map = LinkedHashMap<String, String>()
                 when (unwrapped) {
                     is JsonArray -> {
                         for (el in unwrapped) {
-                            val obj = el as? JsonObject ?: continue
-                            val login = obj["login"]?.jsonPrimitive?.contentOrNull?.trim()?.lowercase() ?: continue
-                            val alias = obj["alias"]?.jsonPrimitive?.contentOrNull?.trim() ?: continue
-                            if (login.isNotEmpty() && alias.isNotEmpty()) map[login] = alias
+                            val obj = el as? JsonObject ?: return@use null
+                            val login = (obj["target_login"] ?: obj["login"])?.jsonPrimitive?.contentOrNull?.trim()?.lowercase()
+                            val alias = obj["alias"]?.jsonPrimitive?.contentOrNull?.trim()
+                            if (login.isNullOrEmpty() || alias.isNullOrEmpty()) return@use null
+                            map[login] = alias
                         }
                     }
                     is JsonObject -> {
-                        val arr = unwrapped["aliases"]
-                        if (arr is JsonArray) {
-                            for (el in arr) {
-                                val obj = el as? JsonObject ?: continue
-                                val login = obj["login"]?.jsonPrimitive?.contentOrNull?.trim()?.lowercase() ?: continue
-                                val alias = obj["alias"]?.jsonPrimitive?.contentOrNull?.trim() ?: continue
-                                if (login.isNotEmpty() && alias.isNotEmpty()) map[login] = alias
-                            }
-                        } else if (arr is JsonObject) {
-                            for ((k, v) in arr) {
-                                val login = k.trim().lowercase()
-                                val alias = v.jsonPrimitive.contentOrNull?.trim() ?: continue
-                                if (login.isNotEmpty() && alias.isNotEmpty()) map[login] = alias
-                            }
-                        } else {
-                            for ((k, v) in unwrapped) {
-                                if (v is JsonPrimitive) {
-                                    val login = k.trim().lowercase()
-                                    val alias = v.contentOrNull?.trim() ?: continue
-                                    if (login.isNotEmpty() && alias.isNotEmpty()) map[login] = alias
-                                }
-                            }
+                        for ((k, v) in unwrapped) {
+                            val login = k.trim().lowercase()
+                            val alias = v.jsonPrimitive.contentOrNull?.trim()
+                            if (login.isEmpty() || alias.isNullOrEmpty()) return@use null
+                            map[login] = alias
                         }
                     }
-                    else -> Unit
+                    else -> return@use null
                 }
                 map
             }
@@ -749,16 +737,27 @@ class SvagaPlusApi @Inject constructor(
         }
     }
 
-    suspend fun upsertServerAlias(login: String, alias: String, token: String): Boolean = withContext(Dispatchers.IO) {
-        val bodyJson = buildJsonObject {
-            put("login", login.trim().lowercase())
-            put("alias", alias.trim())
-        }.toString()
+    private fun aliasEntry(login: String, alias: String) = buildJsonObject {
+        put("target_login", login.trim().lowercase())
+        put("alias", alias.trim())
+    }
+
+    suspend fun upsertServerAlias(login: String, alias: String, token: String): Boolean =
+        postAliases("", aliasEntry(login, alias), token)
+
+    suspend fun importServerAliases(entries: List<Map.Entry<String, String>>, token: String): Boolean {
+        val body = buildJsonObject {
+            put("aliases", JsonArray(entries.map { aliasEntry(it.key, it.value) }))
+        }
+        return postAliases("/import", body, token)
+    }
+
+    private suspend fun postAliases(suffix: String, body: JsonObject, token: String): Boolean = withContext(Dispatchers.IO) {
         val req = Request.Builder()
-            .url("${getBackendUrl()}/api/v3/social/aliases")
+            .url("${getBackendUrl()}/api/v3/social/aliases$suffix")
             .header("Accept", "application/json")
             .header("Authorization", "Bearer $token")
-            .post(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
+            .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
             .build()
         try {
             httpClient.newCall(req).execute().use { it.isSuccessful }
