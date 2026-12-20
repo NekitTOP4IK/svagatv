@@ -196,6 +196,9 @@ class SvagaRepository @Inject constructor(
      * Must stay non-blocking: called from `ChatAdapterUtils.prepareChatMessage` while chat scrolls.
      * In `LEGACY` mode an unknown viewer queues a debounced batch fetch.
      */
+    internal fun cachedMentionProfile(channelLogin: String?, login: String): SvagaViewerProfile? =
+        channelLogin?.let { channels[it.trim().lowercase()]?.viewers?.get(login) }
+
     fun getViewerProfile(channelLogin: String?, viewerLogin: String?): SvagaViewerProfile? {
         if (channelLogin.isNullOrBlank() || viewerLogin.isNullOrBlank()) return null
         val normChannel = channelLogin.trim().lowercase()

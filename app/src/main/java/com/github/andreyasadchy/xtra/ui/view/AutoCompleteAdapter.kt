@@ -81,13 +81,13 @@ class AutoCompleteAdapter<T>(
                 imageView?.isVisible = false
                 val alias = item.alias ?: aliasLookup?.invoke(item.login ?: item.name?.lowercase())
                 if (!alias.isNullOrBlank()) {
-                    nameView?.text = "$alias (@${item.name})"
+                    nameView?.text = "$alias ($item)"
                     providerTag?.apply {
                         text = "Свага+"
                         isVisible = true
                     }
                 } else {
-                    nameView?.text = "@${item.name}"
+                    nameView?.text = if (item.name.equals(item.login, true)) item.toString() else "${item.name} ($item)"
                     providerTag?.isVisible = false
                 }
             }
@@ -107,7 +107,7 @@ class AutoCompleteAdapter<T>(
                 return FilterResults()
             }
             val list = synchronized(mLock) {
-                (mOriginalValues ?: mObjects.also { mOriginalValues = it }).toList()
+                mLock.toList()
             }
             val favs = favoritesProvider?.invoke().orEmpty()
             val results = EmotePickerSearch.filterAutoCompleteItems(
@@ -124,6 +124,8 @@ class AutoCompleteAdapter<T>(
 
         @Suppress("UNCHECKED_CAST")
         override fun publishResults(constraint: CharSequence?, results: FilterResults?) {
+            // Android can clear the results before the first non-empty search.
+            if (mOriginalValues == null) mOriginalValues = mLock
             mObjects = (results?.values as? MutableList<T?>) ?: mutableListOf()
             if (results != null && results.count > 0) {
                 notifyDataSetChanged()

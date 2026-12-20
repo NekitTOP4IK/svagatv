@@ -32,6 +32,7 @@ import com.github.andreyasadchy.xtra.ui.view.ChatAccentBarDrawable
 import com.github.andreyasadchy.xtra.ui.view.ChatReplyRenderer
 import com.github.andreyasadchy.xtra.ui.view.ChatReplyStyle
 import com.github.andreyasadchy.xtra.model.chat.ChatMessage
+import com.github.andreyasadchy.xtra.model.chat.Chatter
 import com.github.andreyasadchy.xtra.model.chat.CheerEmote
 import com.github.andreyasadchy.xtra.model.chat.Emote
 import com.github.andreyasadchy.xtra.model.chat.Image
@@ -76,6 +77,8 @@ object ChatAdapterUtils {
         val replyAuthorIds: MutableMap<String, String>? = null,
         val replySourceMessage: ChatMessage? = null,
         val seenTwitchEmoteIdsByName: MutableMap<String, String>? = null,
+        val onMentionClick: ((String) -> Unit)? = null,
+        val mentionLookup: ((String) -> Chatter?)? = null,
     )
 
     fun prepareChatMessage(chatMessage: ChatMessage, itemView: View, enableTimestamps: Boolean, timestampFormat: String?, firstMsgVisibility: Int, firstChatMsg: String, redeemedChatMsg: String, redeemedNoMsg: String, rewardChatMsg: String, replyMessage: String, imageClick: ((String?, String?, String?, Boolean?, Int?, Boolean?, String?) -> Unit)?, useRandomColors: Boolean, random: Random, useReadableColors: Boolean, isLightTheme: Boolean, nameDisplay: String?, useBoldNames: Boolean, showNamePaints: Boolean, namePaints: List<NamePaint>, showStvBadges: Boolean, stvBadges: List<StvBadge>, showPersonalEmotes: Boolean, personalEmoteSets: Map<String, List<Emote>>, stvUsers: Map<String, StvUser>, enableOverlayEmotes: Boolean, showSystemMessageEmotes: Boolean, loggedInUser: String?, chatUrl: String?, getEmoteBytes: ((String, Pair<Long, Int>) -> ByteArray?)?, userColors: HashMap<String, Int>, savedColors: HashMap<String, Int>, translateAllMessages: Boolean, translateMessage: (ChatMessage, String?) -> Unit, showLanguageDownloadDialog: (ChatMessage, String) -> Unit, hideErrors: Boolean, localTwitchEmotes: List<TwitchEmote>, thirdPartyEmotes: EmoteNameIndex, globalBadges: List<TwitchBadge>, channelBadges: List<TwitchBadge>, cheerEmotes: List<CheerEmote>, savedLocalTwitchEmotes: MutableMap<String, ByteArray>, savedLocalBadges: MutableMap<String, ByteArray>, savedLocalCheerEmotes: MutableMap<String, ByteArray>, savedLocalEmotes: MutableMap<String, ByteArray>, svagaContext: SvagaChatContext? = null): MessageResult {
@@ -532,6 +535,23 @@ object ChatAdapterUtils {
                     val result = prepareEmotes(chatMessage, chatMessage.message, builder, builderIndex, images, imageClick, useReadableColors, isLightTheme, enableOverlayEmotes, useBoldNames, loggedInUser, chatUrl, getEmoteBytes, savedColors, localTwitchEmotes, showPersonalEmotes, personalEmoteSets, stvUser, thirdPartyEmotes, cheerEmotes, savedLocalTwitchEmotes, savedLocalCheerEmotes, savedLocalEmotes, seenTwitchEmoteIdsByName = svagaContext?.seenTwitchEmoteIdsByName)
                     wasMentioned = result
                     builderIndex = builder.length
+                    if (!chatMessage.isDeleted && svagaContext != null && '@' in chatMessage.message) {
+                        ChatMentions.apply(builder, msgStart, loggedInUser, svagaContext.onMentionClick) { login ->
+                            val repo = svagaContext.repository
+                            val profile = if (repo.isStylesEnabled()) repo.cachedMentionProfile(svagaContext.channelLogin, login) else null
+                            val chatter = svagaContext.mentionLookup?.invoke(login)
+                            val uid = chatter?.userId ?: svagaContext.replyAuthorIds?.get(login)
+                            val paintId = if (showNamePaints && uid != null) synchronized(stvUsers) { stvUsers[uid]?.paintId } else null
+                            val paint = paintId?.let { id -> synchronized(namePaints) { namePaints.find { it.id == id } } }
+                            ChatMentions.Style(
+                                profile?.nameColor ?: chatter?.color?.takeIf { it.isNotBlank() }?.let {
+                                    runCatching { getSavedColor(it, savedColors, useReadableColors, isLightTheme) }.getOrNull()
+                                } ?: svagaContext.replyAuthorColors?.get(login),
+                                paint ?: profile?.paint,
+                                profile?.fontPresetId?.let { repo.fontManager.createSpanIfAvailable(it) },
+                            )
+                        }
+                    }
                     // Only the text gets the highlight purple; the row keeps the redemption's background.
                     if (chatMessage.reward?.id == ChannelRewardChatInfo.HIGHLIGHT_ID && builderIndex > msgStart) {
                         builder.setSpan(android.text.style.BackgroundColorSpan(HIGHLIGHT_BLOCK), msgStart, builderIndex, SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -1054,14 +1074,11 @@ object ChatAdapterUtils {
                     builderIndex += value.length + 1
                     continue
                 }
-                if (value.startsWith('@') && useBoldNames) {
-                    builder.setSpan(StyleSpan(Typeface.BOLD), builderIndex, builderIndex + value.length, SPAN_EXCLUSIVE_EXCLUSIVE)
-                }
                 if (!wasMentioned &&
                     !loggedInUser.isNullOrBlank() &&
-                    value.contains(loggedInUser, true) &&
+                    ChatMentions.refersTo(value, loggedInUser) &&
                     chatMessage.userId != null &&
-                    chatMessage.userLogin != loggedInUser
+                    !chatMessage.userLogin.equals(loggedInUser, true)
                 ) {
                     wasMentioned = true
                 }
@@ -1088,7 +1105,8 @@ object ChatAdapterUtils {
     }
 
     fun loadImages(itemView: View, bind: (SpannableStringBuilder) -> Unit, images: List<Image>, imagePaint: NamePaint?, userName: String?, userNameStartIndex: Int?, backgroundColor: Int, builder: SpannableStringBuilder, translated: Boolean, emoteSize: Int, badgeSize: Int, emoteQuality: String, animateGifs: Boolean, enableOverlayEmotes: Boolean, chatMessage: ChatMessage, savedColors: HashMap<String, Int>, useReadableColors: Boolean, isLightTheme: Boolean, showLanguageDownloadDialog: (ChatMessage, String) -> Unit, hideErrors: Boolean) {
-        if (imagePaint != null) {
+        val originalLength = builder.length
+        fun loadPaint(imagePaint: NamePaint, userName: String, userNameStartIndex: Int) {
             itemView.context.imageLoader.enqueue(
                 ImageRequest.Builder(itemView.context).apply {
                     data(imagePaint.imageUrl)
@@ -1117,21 +1135,21 @@ object ChatAdapterUtils {
                                 try {
                                     builder.setSpan(
                                         if (imagePaint.id?.startsWith("svaga:") == true) {
-                                            SvagaImageNameSpan(userName!!, imagePaint.shadows, result)
+                                            SvagaImageNameSpan(userName, imagePaint.shadows, result)
                                         } else NamePaintImageSpan(
-                                            userName!!,
+                                            userName,
                                             imagePaint.shadows,
                                             (itemView.background as? ColorDrawable)?.color,
                                             backgroundColor,
                                             result
                                         ),
-                                        userNameStartIndex!!,
+                                        userNameStartIndex,
                                         userNameStartIndex + userName.length,
                                         SPAN_EXCLUSIVE_EXCLUSIVE
                                     )
                                 } catch (e: IndexOutOfBoundsException) {
                                 }
-                                if (!translated && chatMessage.translatedMessage != null) {
+                                if (!translated && chatMessage.translatedMessage != null && builder.length == originalLength) {
                                     addTranslation(chatMessage, builder, builder.length, savedColors, useReadableColors, isLightTheme, showLanguageDownloadDialog, hideErrors)
                                 }
                                 bind(builder)
@@ -1140,6 +1158,12 @@ object ChatAdapterUtils {
                     )
                 }.build()
             )
+        }
+        if (imagePaint != null && userName != null && userNameStartIndex != null) {
+            loadPaint(imagePaint, userName, userNameStartIndex)
+        }
+        builder.getSpans(0, builder.length, ChatMentions.ImagePaint::class.java).forEach {
+            loadPaint(it.paint, it.text, builder.getSpanStart(it))
         }
         images.forEach { image ->
             loadImage(itemView, image, emoteQuality) { result ->

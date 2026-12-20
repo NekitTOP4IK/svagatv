@@ -716,6 +716,7 @@ class ChatViewModel : ViewModel {
                 )
                 // History bypasses onMessage: enrich it the same way so both look alike.
                 list.forEach { message ->
+                    addChatter(message.userName, message.userLogin, message, historical = true)
                     rewardChatInfo?.enrich(message.reward)
                     if (message.accentColor == null) message.accentColor = channelAccentColor
                     resolveSharedSource(message)
@@ -723,8 +724,10 @@ class ChatViewModel : ViewModel {
                 if (list.isNotEmpty() && messageStore.prepend(list)) {
                     scheduleMessageDrain()
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-
+                com.github.andreyasadchy.xtra.svagaplus.SvagaBreadcrumbs.add("history load failed: ${e.javaClass.simpleName}")
             }
         }
     }
@@ -899,6 +902,7 @@ class ChatViewModel : ViewModel {
     }
 
     fun onMessage(message: ChatMessage) {
+        addChatter(message.userName, message.userLogin, message)
         resolveSharedSource(message)
         rewardChatInfo?.let { info ->
             info.enrich(message.reward)
@@ -1909,19 +1913,23 @@ class ChatViewModel : ViewModel {
 
     private suspend fun onChatMessage(message: ChatMessage, networkLibrary: String?, isLoggedIn: Boolean, accountId: String?, channelId: String?) {
         onMessage(message)
-        addChatter(message.userName, message.userLogin)
         if (isLoggedIn && !accountId.isNullOrBlank() && message.userId == accountId) {
             onUpdatePresence(networkLibrary, null, channelId, false)
         }
     }
 
-    private fun addChatter(displayName: String?, userLogin: String? = null) {
-        if (displayName != null && !chatters.containsKey(displayName)) {
-            val chatter = Chatter(displayName, userLogin?.lowercase() ?: displayName.lowercase())
-            chatters[displayName] = chatter
-            synchronized(autoCompleteList) {
-                autoCompleteList.add(chatter)
+    fun chatterByLogin(login: String): Chatter? = chatters[login]
+
+    private fun addChatter(displayName: String?, userLogin: String?, source: ChatMessage? = null, historical: Boolean = false) {
+        val login = (userLogin?.takeIf { it.isNotBlank() } ?: displayName)?.trim()?.lowercase() ?: return
+        if (login.isEmpty()) return
+        synchronized(autoCompleteList) {
+            val chatter = chatters[login] ?: Chatter(displayName?.takeIf { it.isNotBlank() } ?: login, login).also {
+                chatters[login] = it
+                autoCompleteList.add(it)
             }
+            if (!historical || chatter.userId == null) source?.userId?.let { chatter.userId = it }
+            if (!historical || chatter.color == null) source?.color?.let { chatter.color = it }
         }
     }
 

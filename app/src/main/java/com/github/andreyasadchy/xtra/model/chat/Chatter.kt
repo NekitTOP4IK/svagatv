@@ -5,6 +5,8 @@ class Chatter(
     val name: String?,
     val login: String? = name?.lowercase(),
     var alias: String? = null,
+    @Volatile var userId: String? = null,
+    @Volatile var color: String? = null,
 ) {
 
     override fun equals(other: Any?): Boolean {
@@ -21,6 +23,7 @@ class Chatter(
     }
 
     override fun toString(): String {
-        return "@$name"
+        val target = login?.takeIf { it.isNotBlank() } ?: name.orEmpty()
+        return "@" + if (name.equals(target, ignoreCase = true)) name else target
     }
 }

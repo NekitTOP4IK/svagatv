@@ -18,6 +18,7 @@ import androidx.core.text.getSpans
 import androidx.recyclerview.widget.RecyclerView
 import com.github.andreyasadchy.xtra.R
 import com.github.andreyasadchy.xtra.model.chat.ChatMessage
+import com.github.andreyasadchy.xtra.model.chat.Chatter
 import com.github.andreyasadchy.xtra.model.chat.CheerEmote
 import com.github.andreyasadchy.xtra.model.chat.Emote
 import com.github.andreyasadchy.xtra.model.chat.NamePaint
@@ -85,6 +86,8 @@ class ChatAdapter(
     private val svagaBadgeClickListener: ((SvagaBadge) -> Unit)? = null,
     private val enableZebraStripes: Boolean = false,
     private val replyStyle: ChatReplyStyle = ChatReplyStyle.CONNECTOR,
+    private val onMentionClick: ((String) -> Unit)? = null,
+    private val mentionLookup: ((String) -> Chatter?)? = null,
 ) : RecyclerView.Adapter<ChatAdapter.ViewHolder>() {
 
     var translateAllMessages = false
@@ -205,6 +208,8 @@ class ChatAdapter(
                 channelLogin = channelLogin,
                 repository = repo,
                 onBadgeClick = svagaBadgeClickListener,
+                onMentionClick = onMentionClick,
+                mentionLookup = mentionLookup,
                 enableZebraStripes = enableZebraStripes && !useDarkOverlay,
                 rowPosition = position,
                 replyStyle = replyStyle,

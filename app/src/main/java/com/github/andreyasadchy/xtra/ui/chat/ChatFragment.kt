@@ -387,6 +387,11 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
                         },
                         channelLogin = channelLogin,
                         svagaRepository = svagaRepository,
+                        mentionLookup = viewModel::chatterByLogin,
+                        onMentionClick = { login ->
+                            val chatter = viewModel.chatterByLogin(login)
+                            if (isResumed) onViewProfileClicked(chatter?.userId, login, chatter?.name ?: login, null)
+                        },
                         svagaBadgeClickListener = { badge ->
                             (requireContext().getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(editText.windowToken, 0)
                             editText.clearFocus()
@@ -797,7 +802,8 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
                                     synchronized(viewModel.chatMessages) {
                                         viewModel.chatMessages.mapIndexedNotNull { index, message ->
                                             if (message.userLogin?.equals(targetLogin, ignoreCase = true) == true ||
-                                                message.reply?.userLogin?.equals(targetLogin, ignoreCase = true) == true
+                                                message.reply?.userLogin?.equals(targetLogin, ignoreCase = true) == true ||
+                                                message.message?.contains("@$targetLogin", ignoreCase = true) == true
                                             ) {
                                                 index
                                             } else null
@@ -1581,11 +1587,9 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
         override fun findTokenStart(text: CharSequence, cursor: Int): Int {
             var i = cursor
 
-            while (i > 0 && text[i - 1] != ' ') {
+            while (i > 0 && !text[i - 1].isWhitespace()) {
+                if (text[i - 1] == '@' && (i == 1 || text[i - 2] in "([{,;:!?")) return i - 1
                 i--
-            }
-            while (i < cursor && text[i] == ' ') {
-                i++
             }
 
             return i
@@ -1596,7 +1600,7 @@ class ChatFragment : BaseNetworkFragment(), MessageClickedDialog.OnButtonClickLi
             val len = text.length
 
             while (i < len) {
-                if (text[i] == ' ') {
+                if (text[i].isWhitespace()) {
                     return i
                 } else {
                     i++

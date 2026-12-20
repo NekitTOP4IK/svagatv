@@ -1631,10 +1631,51 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
                 }
             }
 
+            val pipSwipe = PlayerPipSwipe(touchSlop, resources.displayMetrics.density)
             dragView.setOnTouchListener { _, event ->
                 if (!isAnimating) {
+                    if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                        pipSwipe.cancel()
+                    }
+                    if (event.actionMasked == MotionEvent.ACTION_MOVE) {
+                        if (!isMaximized || playerControls.progressBar.isPressed ||
+                            gestureArbiter.owner != PlayerGestureArbiter.Owner.IDLE || isSwipeGestureInProgress
+                        ) pipSwipe.cancel()
+                        val wasDragging = pipSwipe.dragging
+                        val distance = pipSwipe.move(event.rawX, event.rawY)
+                        if (distance != null) {
+                            if (!wasDragging) {
+                                val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+                                if (controlsVisibleAtGestureStart) playerControls.root.dispatchTouchEvent(cancel)
+                                else controllerTapDetector?.onTouchEvent(cancel)
+                                cancel.recycle()
+                            }
+                            slidingLayout.translationY = distance
+                            return@setOnTouchListener true
+                        }
+                    }
+                    if (pipSwipe.dragging && event.actionMasked != MotionEvent.ACTION_DOWN) {
+                        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                            val enter = pipSwipe.finish(event.rawX, event.rawY, playerLayout.height)
+                            gestureArbiter.onSequenceFinished()
+                            activePointerId = -1
+                            if (enter && isMaximized) {
+                                slidingLayout.translationY = 0f
+                                if (!enterPipFromSwipe()) minimize()
+                            } else {
+                                moveAnimation = slidingLayout.animate().translationY(0f).setDuration(150L)
+                                moveAnimation?.start()
+                            }
+                        }
+                        return@setOnTouchListener true
+                    }
                     when (event.actionMasked) {
                         MotionEvent.ACTION_DOWN -> {
+                            pipSwipe.start(
+                                event.rawX, event.rawY, event.x / playerLayout.width.coerceAtLeast(1), isPortrait,
+                                gesturesEnabled && isMaximized && !isInPipMode() && !canPanMagnified() &&
+                                    activePlayerPopup == null && !isInEdgeZone(event.x, event.y),
+                            )
                             if (activePlayerPopup == PlayerPopupType.VOLUME) {
                                 hideVolumeOverlay()
                                 return@setOnTouchListener true
@@ -3843,6 +3884,20 @@ abstract class PlayerFragment : BaseNetworkFragment(), RadioButtonDialogFragment
     fun reconnect() = chatFragment?.reconnect()
 
     fun secondViewIsHidden() = !binding.chatLayout.isVisible && isMaximized
+
+    private fun enterPipFromSwipe(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !pipSupported || !canEnterPictureInPicture() ||
+            !prefs.getBoolean(C.PLAYER_PICTURE_IN_PICTURE, true) || isInPipMode()
+        ) return false
+        return try {
+            refreshPipPresentation()
+            requireActivity().enterPictureInPictureMode(PictureInPictureParams.Builder().build())
+        } catch (_: IllegalStateException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
+    }
 
     fun canEnterPictureInPicture(): Boolean {
         if (isRemotePlayback()) return false
