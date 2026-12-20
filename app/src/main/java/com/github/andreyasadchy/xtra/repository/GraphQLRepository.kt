@@ -66,6 +66,7 @@ import com.github.andreyasadchy.xtra.graphql.type.VideoSort
 import com.github.andreyasadchy.xtra.model.gql.ErrorResponse
 import com.github.andreyasadchy.xtra.model.gql.channel.ChannelClipsResponse
 import com.github.andreyasadchy.xtra.model.gql.channel.ChannelSuggestedResponse
+import com.github.andreyasadchy.xtra.model.gql.channel.ChannelSuggestedShelfResponse
 import com.github.andreyasadchy.xtra.model.gql.channel.ChannelVideosResponse
 import com.github.andreyasadchy.xtra.model.gql.channel.ChannelViewerListResponse
 import com.github.andreyasadchy.xtra.model.gql.chat.BadgesResponse
@@ -893,13 +894,24 @@ class GraphQLRepository @Inject constructor(
                 put("withFreeformTags", true)
             }
         }.toString()
-        val headers = if (headers["X-Device-Id"] == null) {
+        val headers = if (headers.entries.none { it.key.equals("X-Device-Id", ignoreCase = true) && it.value.isNotBlank() }) {
             headers.toMutableMap().apply {
                 val randomId = UUID.randomUUID().toString().replace("-", "").substring(0, 32)
                 put("X-Device-Id", randomId)
             }
         } else headers
         json.decodeFromString<ChannelSuggestedResponse>(sendPersistedQuery(networkLibrary, headers, body))
+    }
+
+    suspend fun loadChannelSuggestedShelf(networkLibrary: String?, headers: Map<String, String>, channelLogin: String): ChannelSuggestedShelfResponse = withContext(Dispatchers.IO) {
+        val body = buildJsonObject {
+            put("operationName", "ChannelSuggestedShelf")
+            put("query", CHANNEL_SUGGESTED_SHELF_QUERY)
+            putJsonObject("variables") {
+                put("login", channelLogin)
+            }
+        }.toString()
+        json.decodeFromString<ChannelSuggestedShelfResponse>(sendPersistedQuery(networkLibrary, headers, body))
     }
 
     suspend fun loadChannelVideos(networkLibrary: String?, headers: Map<String, String>, channelLogin: String?, type: String?, sort: String?, limit: Int?, cursor: String?): ChannelVideosResponse = withContext(Dispatchers.IO) {
@@ -1823,3 +1835,9 @@ private const val PREDICTION_FIELDS = "id title status createdAt predictionWindo
 internal const val CHANNEL_PREDICTION_QUERY =
     "query ChannelPrediction(\$login: String!) { channel(name: \$login) { " +
         "activePredictionEvents { $PREDICTION_FIELDS } lockedPredictionEvents { $PREDICTION_FIELDS } } }"
+
+internal const val CHANNEL_SUGGESTED_SHELF_QUERY =
+    "query ChannelSuggestedShelf(\$login: String!) { user(login: \$login) { channel { home { shelves { streamerShelf { " +
+        "edges { node { __typename ... on User { id login displayName profileImageURL(width: 70) " +
+        "stream { id viewersCount createdAt title game { id slug displayName } freeformTags { name } } } } } " +
+        "} } } } } }"

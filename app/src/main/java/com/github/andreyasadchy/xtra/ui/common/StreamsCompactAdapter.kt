@@ -27,6 +27,7 @@ import com.github.andreyasadchy.xtra.ui.channel.ChannelPagerFragmentDirections
 import com.github.andreyasadchy.xtra.ui.game.GameMediaFragmentDirections
 import com.github.andreyasadchy.xtra.ui.game.GamePagerFragmentDirections
 import com.github.andreyasadchy.xtra.ui.main.MainActivity
+import com.github.andreyasadchy.xtra.ui.view.TagChip
 import com.github.andreyasadchy.xtra.ui.view.UptimeTicker
 import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.TwitchApiHelper
@@ -39,12 +40,21 @@ class StreamsCompactAdapter(
 ) : PagingDataAdapter<Stream, StreamsCompactAdapter.PagingViewHolder>(
     object : DiffUtil.ItemCallback<Stream>() {
         override fun areItemsTheSame(oldItem: Stream, newItem: Stream): Boolean =
-            oldItem.id == newItem.id
+            if (oldItem.id != null || newItem.id != null) {
+                oldItem.id == newItem.id
+            } else {
+                (oldItem.channelId ?: oldItem.channelLogin) == (newItem.channelId ?: newItem.channelLogin)
+            }
 
         override fun areContentsTheSame(oldItem: Stream, newItem: Stream): Boolean =
-            oldItem.viewerCount == newItem.viewerCount &&
+            oldItem.id == newItem.id &&
+                    oldItem.channelId == newItem.channelId &&
+                    oldItem.channelName == newItem.channelName &&
+                    oldItem.viewerCount == newItem.viewerCount &&
                     oldItem.gameName == newItem.gameName &&
-                    oldItem.title == newItem.title
+                    oldItem.title == newItem.title &&
+                    oldItem.createdAt == newItem.createdAt &&
+                    oldItem.tags == newItem.tags
     }) {
 
     private val spoilerShield = SpoilerShieldCards(this)
@@ -73,10 +83,31 @@ class StreamsCompactAdapter(
         private val fragment: Fragment,
         private val showGame: Boolean,
     ) : RecyclerView.ViewHolder(binding.root) {
+
+        init {
+            TagChip.style(binding.offlineBadge)
+            binding.offlineBadge.foreground = null
+        }
+
+        private fun formatChannelName(context: android.content.Context, item: Stream): String? {
+            val name = item.channelName ?: return item.channelLogin
+            val login = item.channelLogin
+            return if (login != null && !login.equals(name, true)) {
+                when (context.prefs().getString(C.UI_NAME_DISPLAY, "0")) {
+                    "0" -> "$name($login)"
+                    "1" -> name
+                    else -> login
+                }
+            } else {
+                name
+            }
+        }
+
         fun bind(item: Stream?) {
             with(binding) {
                 if (item != null) {
                     val context = fragment.requireContext()
+                    val isOffline = item.id == null && item.viewerCount == null
                     val channelListener: (View) -> Unit = {
                         fragment.findNavController().navigate(
                             ChannelPagerFragmentDirections.actionGlobalChannelPagerFragment(
@@ -88,18 +119,9 @@ class StreamsCompactAdapter(
                             )
                         )
                     }
-                    root.setOnClickListener {
-                        (fragment.activity as MainActivity).startStream(item)
-                    }
-                    val spoilerListener = View.OnLongClickListener {
-                        spoilerShield.showActions(context, item.spoilerSubject(), (fragment as? StreamActionsHost)?.streamActions(item).orEmpty())
-                        true
-                    }
-                    listOf(root, userImage, username, gameName).forEach { it.setOnLongClickListener(spoilerListener) }
-                    val spoilers = spoilerShield.presentation(context, item.spoilerSubject(), showsThumbnail = false)
-                    spoilerShield.bindReveal(spoilerReveal, item.spoilerSubject(), spoilers) { bindingAdapterPosition }
                     if (item.channelImage != null) {
                         userImage.visibility = View.VISIBLE
+                        userImage.alpha = if (isOffline) 0.65f else 1f
                         fragment.requireContext().imageLoader.enqueue(
                             ImageRequest.Builder(fragment.requireContext()).apply {
                                 data(item.channelImage)
@@ -113,18 +135,42 @@ class StreamsCompactAdapter(
                         userImage.setOnClickListener(channelListener)
                     } else {
                         userImage.visibility = View.GONE
+                        userImage.alpha = 1f
                     }
-                    if (item.channelName != null) {
-                        username.visibility = View.VISIBLE
-                        username.text = if (item.channelLogin != null && !item.channelLogin.equals(item.channelName, true)) {
-                            when (context.prefs().getString(C.UI_NAME_DISPLAY, "0")) {
-                                "0" -> "${item.channelName}(${item.channelLogin})"
-                                "1" -> item.channelName
-                                else -> item.channelLogin
-                            }
+                    val displayName = formatChannelName(context, item)
+                    if (isOffline) {
+                        root.setOnClickListener(channelListener)
+                        listOf(root, userImage, username, gameName).forEach { it.setOnLongClickListener(null) }
+                        spoilerReveal.visibility = View.GONE
+                        if (displayName != null) {
+                            title.visibility = View.VISIBLE
+                            title.text = displayName
                         } else {
-                            item.channelName
+                            title.visibility = View.GONE
                         }
+                        username.visibility = View.GONE
+                        gameName.visibility = View.GONE
+                        viewers.visibility = View.GONE
+                        offlineBadge.visibility = View.VISIBLE
+                        uptimeLayout.visibility = View.GONE
+                        UptimeTicker.bind(uptime, null)
+                        tagsLayout.visibility = View.GONE
+                        return@with
+                    }
+                    offlineBadge.visibility = View.GONE
+                    root.setOnClickListener {
+                        (fragment.activity as MainActivity).startStream(item)
+                    }
+                    val spoilerListener = View.OnLongClickListener {
+                        spoilerShield.showActions(context, item.spoilerSubject(), (fragment as? StreamActionsHost)?.streamActions(item).orEmpty())
+                        true
+                    }
+                    listOf(root, userImage, username, gameName).forEach { it.setOnLongClickListener(spoilerListener) }
+                    val spoilers = spoilerShield.presentation(context, item.spoilerSubject(), showsThumbnail = false)
+                    spoilerShield.bindReveal(spoilerReveal, item.spoilerSubject(), spoilers) { bindingAdapterPosition }
+                    if (displayName != null) {
+                        username.visibility = View.VISIBLE
+                        username.text = displayName
                         username.setOnClickListener(channelListener)
                     } else {
                         username.visibility = View.GONE
