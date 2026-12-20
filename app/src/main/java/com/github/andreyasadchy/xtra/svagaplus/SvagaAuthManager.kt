@@ -2,8 +2,10 @@ package com.github.andreyasadchy.xtra.svagaplus
 
 import android.content.Context
 import androidx.core.content.edit
+import com.github.andreyasadchy.xtra.util.C
 import com.github.andreyasadchy.xtra.util.tokenPrefs
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.serialization.json.JsonObject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -57,10 +59,48 @@ class SvagaAuthManager @Inject constructor(
     fun getRedirectUri(): String = "${api.getBackendUrl()}/viewer-connect"
 
     fun recordDiagnostic(info: SvagaDiagnosticInfo) {
-        _lastDiagnostic.value = info
+        val enriched = info.copy(
+            network = info.network ?: SvagaDiagnostics.captureNetwork(context),
+            breadcrumbs = info.breadcrumbs.ifEmpty { SvagaBreadcrumbs.snapshot() },
+        )
+        _lastDiagnostic.value = enriched
     }
 
-    fun formatDiagnosticReport(info: SvagaDiagnosticInfo): String = SvagaDiagnostics.formatReport(info)
+    fun resolveReporterLogin(): String? =
+        _account.value?.twitchLogin?.trim()?.takeIf { it.isNotEmpty() }
+            ?: context.tokenPrefs().getString(C.USERNAME, null)?.trim()?.takeIf { it.isNotEmpty() }
+
+    fun buildBugReportJson(
+        info: SvagaDiagnosticInfo,
+        userComment: String?,
+        anonymous: Boolean,
+    ): JsonObject = SvagaDiagnostics.buildBugReportJson(
+        info = info,
+        userComment = userComment,
+        anonymous = anonymous,
+        reporterLogin = resolveReporterLogin(),
+    )
+
+    fun formatDiagnosticReport(
+        info: SvagaDiagnosticInfo,
+        userComment: String? = null,
+        anonymous: Boolean = false,
+    ): String = SvagaDiagnostics.formatReport(
+        info = info,
+        userComment = userComment,
+        anonymous = anonymous,
+        reporterLogin = resolveReporterLogin(),
+    )
+
+    suspend fun submitBugReport(
+        info: SvagaDiagnosticInfo,
+        userComment: String?,
+        anonymous: Boolean,
+    ): SvagaApiCallResult<String> {
+        val payload = buildBugReportJson(info, userComment, anonymous)
+        val bearer = if (anonymous) null else currentToken
+        return api.submitBugReport(payload, bearerToken = bearer)
+    }
 
     /** Rejects an authorize link that is not Twitch's or would send the code to another redirect. */
     suspend fun beginSignIn(): Result<SvagaSignInRequest> {

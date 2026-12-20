@@ -1058,6 +1058,39 @@
     <string name="svaga_copy_debug" tools:ignore="MissingTranslation">Copy debug info</string>
     <string name="svaga_debug_copied" tools:ignore="MissingTranslation">Debug info copied</string>
     <string name="svaga_paste_token_error_title" tools:ignore="MissingTranslation">Could not apply token</string>
+    <string name="svaga_report_error" tools:ignore="MissingTranslation">Report error</string>
+    <string name="svaga_bug_dialog_title" tools:ignore="MissingTranslation">Report error</string>
+    <string name="svaga_bug_comment_hint" tools:ignore="MissingTranslation">What happened? (optional)</string>
+    <string name="svaga_bug_comment_counter" tools:ignore="MissingTranslation">%1$d / %2$d</string>
+    <string name="svaga_bug_anonymous_title" tools:ignore="MissingTranslation">Send anonymously</string>
+    <string name="svaga_bug_anonymous_hint" tools:ignore="MissingTranslation">Do not attach my Twitch username (@%1$s)</string>
+    <string name="svaga_bug_collected_title" tools:ignore="MissingTranslation">What will be sent to the developer</string>
+    <string name="svaga_bug_collected_device" tools:ignore="MissingTranslation">App version, device model and Android version</string>
+    <string name="svaga_bug_collected_network" tools:ignore="MissingTranslation">Network type and VPN status (no IP address)</string>
+    <string name="svaga_bug_collected_requests" tools:ignore="MissingTranslation">Stage, endpoint, HTTP status, latency and recent network requests</string>
+    <string name="svaga_bug_collected_error" tools:ignore="MissingTranslation">Error message and short stack trace</string>
+    <string name="svaga_bug_collected_nick" tools:ignore="MissingTranslation">Username: %1$s</string>
+    <string name="svaga_bug_nick_hidden" tools:ignore="MissingTranslation">not sent</string>
+    <string name="svaga_bug_nick_missing" tools:ignore="MissingTranslation">not set</string>
+    <string name="svaga_bug_not_collected" tools:ignore="MissingTranslation">Not sent: tokens, passwords, login codes, URL parameters, cookies, or IP address.</string>
+    <string name="svaga_bug_show_payload" tools:ignore="MissingTranslation">Show report data</string>
+    <string name="svaga_bug_hide_payload" tools:ignore="MissingTranslation">Hide report data</string>
+    <string name="svaga_bug_copy_action" tools:ignore="MissingTranslation">Copy</string>
+    <string name="svaga_bug_send_action" tools:ignore="MissingTranslation">Send</string>
+    <string name="svaga_bug_sending" tools:ignore="MissingTranslation">Sending report…</string>
+    <string name="svaga_bug_sent_title" tools:ignore="MissingTranslation">Report sent</string>
+    <string name="svaga_bug_sent_message" tools:ignore="MissingTranslation">Thanks! The report was saved and sent to the developer.</string>
+    <string name="svaga_bug_report_id_label" tools:ignore="MissingTranslation">Report ID</string>
+    <string name="svaga_bug_sent_hint" tools:ignore="MissingTranslation">Reference this ID when contacting support about this report</string>
+    <string name="svaga_bug_copy_id_action" tools:ignore="MissingTranslation">Copy ID</string>
+    <string name="svaga_bug_id_copied" tools:ignore="MissingTranslation">Report ID copied</string>
+    <string name="svaga_bug_done_action" tools:ignore="MissingTranslation">Done</string>
+    <string name="svaga_bug_send_failed_title" tools:ignore="MissingTranslation">Could not send report</string>
+    <string name="svaga_bug_comment_preserved" tools:ignore="MissingTranslation">Comment preserved: “%1$s”</string>
+    <string name="svaga_report_bug_pref_summary" tools:ignore="MissingTranslation">Send a report and diagnostic info to the developer</string>
+    <string name="svaga_crash_prompt_title" tools:ignore="MissingTranslation">App closed unexpectedly</string>
+    <string name="svaga_crash_prompt_message" tools:ignore="MissingTranslation">SvagaTV closed unexpectedly last time (%1$s). Send a report to the developer to help find the cause?</string>
+    <string name="svaga_crash_prompt_later" tools:ignore="MissingTranslation">Not now</string>
     <string name="svaga_signin_denied" tools:ignore="MissingTranslation">Sign-in was cancelled on the Twitch page</string>
     <string name="svaga_signin_state_mismatch" tools:ignore="MissingTranslation">The sign-in response did not match this attempt. Try again.</string>
     <string name="svaga_signin_success" tools:ignore="MissingTranslation">Svaga+: connected as @%1$s</string>

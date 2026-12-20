@@ -25,7 +25,9 @@ import com.github.andreyasadchy.xtra.svagaplus.SvagaAuthDialog
 import com.github.andreyasadchy.xtra.svagaplus.SvagaAuthException
 import com.github.andreyasadchy.xtra.svagaplus.SvagaAuthManager
 import com.github.andreyasadchy.xtra.svagaplus.SvagaBackendSwitcher
+import com.github.andreyasadchy.xtra.svagaplus.SvagaBugReportDialog
 import com.github.andreyasadchy.xtra.svagaplus.SvagaDiagnosticInfo
+import com.github.andreyasadchy.xtra.svagaplus.SvagaErrorKind
 import com.github.andreyasadchy.xtra.svagaplus.SvagaPlusApi
 import com.github.andreyasadchy.xtra.svagaplus.SvagaWebSession
 import com.github.andreyasadchy.xtra.ui.svaga.SvagaHubActivity
@@ -198,11 +200,10 @@ class SvagaSettingsFragment : MaterialPreferenceFragment() {
             .setTitle(R.string.svaga_paste_token_error_title)
             .setMessage(info?.userMessage ?: error.message ?: "Ошибка токена")
             .setPositiveButton(R.string.close, null)
-        if (info != null) {
-            builder.setNeutralButton(R.string.svaga_copy_debug) { _, _ ->
-                val clipboard = getSystemService(ctx, ClipboardManager::class.java) ?: return@setNeutralButton
-                clipboard.setPrimaryClip(ClipData.newPlainText("svaga_debug_report", authManager.formatDiagnosticReport(info)))
-                Toast.makeText(ctx, R.string.svaga_debug_copied, Toast.LENGTH_SHORT).show()
+        if (info != null && info.kind != SvagaErrorKind.EMPTY_TOKEN) {
+            builder.setNeutralButton(R.string.svaga_report_error) { _, _ ->
+                authManager.recordDiagnostic(info)
+                SvagaBugReportDialog.showOnce(childFragmentManager)
             }
         }
         builder.show()

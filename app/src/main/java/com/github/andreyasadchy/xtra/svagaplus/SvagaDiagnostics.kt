@@ -1,7 +1,16 @@
 package com.github.andreyasadchy.xtra.svagaplus
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
+import android.util.Log
 import com.github.andreyasadchy.xtra.BuildConfig
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.io.InterruptedIOException
 import java.net.ConnectException
 import java.net.SocketTimeoutException
@@ -21,6 +30,10 @@ enum class SvagaErrorStage(val code: String) {
     VERIFY_TOKEN("verify_viewer_token"),
     TELEGRAM_LINK("telegram_link"),
     VIEWER_API("viewer_api"),
+    BUG_REPORT("bug_report"),
+    APP_CRASH("app_crash"),
+    APP_ERROR("app_error"),
+    MANUAL_REPORT("manual_report"),
 }
 
 enum class SvagaErrorKind {
@@ -42,7 +55,16 @@ enum class SvagaErrorKind {
     OAUTH_INCOMPLETE,
     WEBVIEW_ERROR,
     EMPTY_TOKEN,
+    UNCAUGHT_EXCEPTION,
+    PLAYER_ERROR,
+    UNEXPECTED_ERROR,
+    MANUAL,
 }
+
+data class SvagaNetworkSnapshot(
+    val type: String,
+    val vpn: Boolean,
+)
 
 data class SvagaDiagnosticInfo(
     val stage: SvagaErrorStage,
@@ -57,6 +79,9 @@ data class SvagaDiagnosticInfo(
     val serverMessage: String? = null,
     val webViewUrl: String? = null,
     val webViewErrorCode: Int? = null,
+    val network: SvagaNetworkSnapshot? = null,
+    val breadcrumbs: List<String> = emptyList(),
+    val stacktrace: List<String> = emptyList(),
     val timestampUtc: String = SvagaDiagnostics.utcNow(),
 )
 
@@ -67,13 +92,46 @@ sealed class SvagaApiCallResult<out T> {
     data class Err(val info: SvagaDiagnosticInfo) : SvagaApiCallResult<Nothing>()
 }
 
+object SvagaBreadcrumbs {
+    private const val MAX_ITEMS = 15
+    private val items = ArrayDeque<String>(MAX_ITEMS)
+
+    @Synchronized
+    fun add(event: String, nowMs: Long = System.currentTimeMillis()) {
+        val cleaned = SvagaDiagnostics.sanitizeText(event, maxLen = 200) ?: return
+        val fmt = SimpleDateFormat("HH:mm:ss", Locale.US)
+        fmt.timeZone = TimeZone.getTimeZone("UTC")
+        if (items.size >= MAX_ITEMS) items.removeFirst()
+        items.addLast("${fmt.format(Date(nowMs))} $cleaned")
+    }
+
+    @Synchronized
+    fun snapshot(): List<String> = items.toList()
+
+    @Synchronized
+    fun clear() {
+        items.clear()
+    }
+}
+
 object SvagaDiagnostics {
 
+    private const val TAG = "SvagaDiagnostics"
     private const val MAX_TEXT_LENGTH = 200
+    private const val MAX_COMMENT_LENGTH = 500
+    private const val MAX_STACK_FRAMES = 15
     private val CLIENT_VERSION_REGEX = Regex("""^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-[a-z0-9.]{1,12})?$""")
     private val JWT_REGEX = Regex("""eyJ[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]{6,}\.[A-Za-z0-9_-]*""")
     private val BEARER_REGEX = Regex("""(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}""")
-    private val SECRET_PARAM_REGEX = Regex("""(?i)\b(code|state|token|access_token|refresh_token|twitch_code|id_token)=([^&\s"']+)""")
+    private val URL_QUERY_REGEX = Regex("""(?i)(https?://[^\s?#)"']+)[?#][^\s)"']*""")
+    private val SECRET_PARAM_REGEX = Regex(
+        """(?i)\b(code|state|token|access_token|refresh_token|twitch_code|id_token|secret|password)=([^&\s"']+)""",
+    )
+    private val RELEVANT_FRAME_PREFIXES = listOf(
+        "com.github.andreyasadchy.xtra.",
+        "okhttp3.",
+        "okio.",
+    )
 
     fun utcNow(nowMs: Long = System.currentTimeMillis()): String {
         val fmt = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
@@ -91,6 +149,46 @@ object SvagaDiagnostics {
         versionName: String = BuildConfig.VERSION_NAME,
         androidRelease: String = Build.VERSION.RELEASE ?: "unknown",
     ): String = "SvagaTV/${versionName.trim()} (Android $androidRelease)"
+
+    fun captureNetwork(context: Context): SvagaNetworkSnapshot {
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+                ?: return SvagaNetworkSnapshot(type = "unknown", vpn = false)
+            val active = cm.activeNetwork ?: return SvagaNetworkSnapshot(type = "none", vpn = false)
+            val caps = cm.getNetworkCapabilities(active)
+                ?: return SvagaNetworkSnapshot(type = "unknown", vpn = false)
+            val vpn = caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+            val type = when {
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
+                caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+                else -> "unknown"
+            }
+            SvagaNetworkSnapshot(type = type, vpn = vpn)
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to read network capabilities: ${e.javaClass.simpleName}")
+            SvagaNetworkSnapshot(type = "unknown", vpn = false)
+        }
+    }
+
+    fun extractStacktrace(error: Throwable, maxFrames: Int = MAX_STACK_FRAMES): List<String> {
+        val limit = maxFrames.coerceAtLeast(1)
+        val header = buildString {
+            append(error.javaClass.name)
+            sanitizeText(error.message)?.let { append(": ").append(it) }
+        }
+        val frames = error.stackTrace
+        val filtered = frames.filter { el ->
+            RELEVANT_FRAME_PREFIXES.any { prefix -> el.className.startsWith(prefix) }
+        }
+        val chosen = (if (filtered.isNotEmpty()) filtered else frames.toList()).take(limit - 1)
+        return buildList {
+            add(header.take(220))
+            for (frame in chosen) {
+                add("  at ${frame.className}.${frame.methodName}(${frame.fileName ?: "unknown"}:${frame.lineNumber})".take(220))
+            }
+        }
+    }
 
     fun classifyException(error: Throwable): SvagaErrorKind = when (error) {
         is SocketTimeoutException, is InterruptedIOException -> SvagaErrorKind.TIMEOUT
@@ -127,6 +225,8 @@ object SvagaDiagnostics {
         backendUrl: String,
         error: Throwable,
         durationMs: Long,
+        network: SvagaNetworkSnapshot? = null,
+        breadcrumbs: List<String> = SvagaBreadcrumbs.snapshot(),
     ): SvagaDiagnosticInfo {
         val kind = classifyException(error)
         return SvagaDiagnosticInfo(
@@ -138,6 +238,9 @@ object SvagaDiagnostics {
             durationMs = durationMs,
             exceptionClass = error.javaClass.simpleName,
             detail = sanitizeText(error.message),
+            network = network,
+            breadcrumbs = breadcrumbs,
+            stacktrace = extractStacktrace(error),
         )
     }
 
@@ -148,6 +251,8 @@ object SvagaDiagnostics {
         status: Int,
         serverMessage: String?,
         durationMs: Long,
+        network: SvagaNetworkSnapshot? = null,
+        breadcrumbs: List<String> = SvagaBreadcrumbs.snapshot(),
     ): SvagaDiagnosticInfo {
         val cleanServerMsg = sanitizeText(serverMessage)
         val kind = classifyHttp(status, cleanServerMsg, stage)
@@ -160,6 +265,8 @@ object SvagaDiagnostics {
             httpStatus = status,
             durationMs = durationMs,
             serverMessage = cleanServerMsg,
+            network = network,
+            breadcrumbs = breadcrumbs,
         )
     }
 
@@ -171,6 +278,8 @@ object SvagaDiagnostics {
         detail: String,
         serverMessage: String?,
         durationMs: Long,
+        network: SvagaNetworkSnapshot? = null,
+        breadcrumbs: List<String> = SvagaBreadcrumbs.snapshot(),
     ): SvagaDiagnosticInfo {
         val cleanServerMsg = sanitizeText(serverMessage)
         return SvagaDiagnosticInfo(
@@ -189,6 +298,8 @@ object SvagaDiagnostics {
             durationMs = durationMs,
             detail = sanitizeText(detail),
             serverMessage = cleanServerMsg,
+            network = network,
+            breadcrumbs = breadcrumbs,
         )
     }
 
@@ -207,8 +318,15 @@ object SvagaDiagnostics {
             SvagaErrorStage.WEBVIEW_AUTH -> "Не удалось загрузить страницу входа"
             SvagaErrorStage.OAUTH_CALLBACK -> "Ошибка ответа авторизации Twitch"
             SvagaErrorStage.VIEWER_API -> "Ошибка запроса к Свага+"
+            SvagaErrorStage.BUG_REPORT -> "Не удалось отправить отчёт"
+            SvagaErrorStage.APP_CRASH -> "Приложение неожиданно завершилось"
+            SvagaErrorStage.APP_ERROR -> "Ошибка в приложении"
+            SvagaErrorStage.MANUAL_REPORT -> "Отправка сообщения об ошибке"
         }
         val seconds = durationMs?.takeIf { it > 0 }?.let { String.format(Locale.US, "%.1f с", it / 1000.0) }
+        if (stage == SvagaErrorStage.BUG_REPORT && kind == SvagaErrorKind.RATE_LIMITED) {
+            return "Слишком много отчётов подряд. Подождите минуту или скопируйте отладку вручную."
+        }
         return when (kind) {
             SvagaErrorKind.TIMEOUT -> {
                 val suffix = seconds?.let { " ($it)" }.orEmpty()
@@ -253,6 +371,14 @@ object SvagaDiagnostics {
             }
             SvagaErrorKind.EMPTY_TOKEN ->
                 "Токен пустой. Вставьте полный JWT-токен зрителя."
+            SvagaErrorKind.UNCAUGHT_EXCEPTION ->
+                "В прошлый раз приложение неожиданно закрылось."
+            SvagaErrorKind.PLAYER_ERROR ->
+                "$action: сбой воспроизведения."
+            SvagaErrorKind.UNEXPECTED_ERROR ->
+                "$action: непредвиденный сбой."
+            SvagaErrorKind.MANUAL ->
+                "Опишите проблему ниже и отправьте отчёт разработчику."
         }
     }
 
@@ -282,32 +408,93 @@ object SvagaDiagnostics {
         }
     }
 
-    fun sanitizeText(raw: String?): String? {
-        val cleaned = raw?.replace(Regex("""[\r\n\t]+"""), " ")?.trim()
-            ?.takeIf { it.isNotEmpty() } ?: return null
+    fun sanitizeText(raw: String?, maxLen: Int = MAX_TEXT_LENGTH, allowNewlines: Boolean = false): String? {
+        val normalized = if (allowNewlines) {
+            raw?.replace(Regex("""[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]"""), "")?.trim()
+        } else {
+            raw?.replace(Regex("""[\r\n\t]+"""), " ")?.trim()
+        }
+        val cleaned = normalized?.takeIf { it.isNotEmpty() } ?: return null
         val redacted = cleaned
             .replace(JWT_REGEX, "<redacted-jwt>")
             .replace(BEARER_REGEX, "Bearer <redacted>")
+            .replace(URL_QUERY_REGEX) { it.groupValues[1] }
             .replace(SECRET_PARAM_REGEX) { "${it.groupValues[1]}=<redacted>" }
-        return if (redacted.length > MAX_TEXT_LENGTH) redacted.take(MAX_TEXT_LENGTH) + "…" else redacted
+        return if (redacted.length > maxLen) redacted.take(maxLen) + "…" else redacted
     }
 
-    fun formatReport(
+    fun buildBugReportJson(
         info: SvagaDiagnosticInfo,
+        userComment: String? = null,
+        anonymous: Boolean = false,
+        reporterLogin: String? = null,
         appVersion: String = BuildConfig.VERSION_NAME,
         versionCode: Int = BuildConfig.VERSION_CODE,
         buildType: String = BuildConfig.BUILD_TYPE,
         androidRelease: String = Build.VERSION.RELEASE ?: "unknown",
         sdkInt: Int = Build.VERSION.SDK_INT,
-        deviceModel: String = listOfNotNull(
-            Build.MANUFACTURER?.takeIf { it.isNotBlank() },
-            Build.MODEL?.takeIf { it.isNotBlank() },
-        ).joinToString(" ").ifBlank { "unknown" },
+        deviceModel: String = defaultDeviceModel(),
+    ): JsonObject {
+        val cleanLogin = if (anonymous) null else reporterLogin?.trim()?.lstripAt()?.takeIf { it.isNotEmpty() }
+        val effectiveAnonymous = anonymous || cleanLogin == null
+        val cleanComment = sanitizeText(userComment, maxLen = MAX_COMMENT_LENGTH, allowNewlines = true)
+        return buildJsonObject {
+            put("client", "svagatv")
+            put("app_version", appVersion)
+            put("version_code", versionCode)
+            put("build_type", buildType.lowercase(Locale.US))
+            put("android_release", androidRelease)
+            put("sdk_int", sdkInt)
+            put("device_model", deviceModel)
+            info.network?.let { net ->
+                put("network", buildJsonObject {
+                    put("type", net.type)
+                    put("vpn", net.vpn)
+                })
+            }
+            info.backendHost?.let { put("backend_host", it) }
+            put("anonymous", effectiveAnonymous)
+            put("stage", info.stage.code)
+            info.endpoint?.let { put("endpoint", it) }
+            put("kind", info.kind.name)
+            info.httpStatus?.let { put("http_status", it) }
+            info.durationMs?.let { put("duration_ms", it) }
+            info.exceptionClass?.let { put("exception_class", it) }
+            info.serverMessage?.let { put("server_message", it) }
+            info.detail?.let { put("detail", it) }
+            info.webViewUrl?.let { put("webview_url", it) }
+            info.webViewErrorCode?.let { put("webview_error_code", it) }
+            put("timestamp_utc", info.timestampUtc)
+            if (info.breadcrumbs.isNotEmpty()) {
+                put("breadcrumbs", JsonArray(info.breadcrumbs.map { JsonPrimitive(it) }))
+            }
+            if (info.stacktrace.isNotEmpty()) {
+                put("stacktrace", JsonArray(info.stacktrace.map { JsonPrimitive(it) }))
+            }
+            cleanComment?.let { put("user_comment", it) }
+            cleanLogin?.let { put("reporter_login", it) }
+        }
+    }
+
+    fun formatReport(
+        info: SvagaDiagnosticInfo,
+        userComment: String? = null,
+        anonymous: Boolean = false,
+        reporterLogin: String? = null,
+        appVersion: String = BuildConfig.VERSION_NAME,
+        versionCode: Int = BuildConfig.VERSION_CODE,
+        buildType: String = BuildConfig.BUILD_TYPE,
+        androidRelease: String = Build.VERSION.RELEASE ?: "unknown",
+        sdkInt: Int = Build.VERSION.SDK_INT,
+        deviceModel: String = defaultDeviceModel(),
     ): String = buildString {
         appendLine("SvagaTV Debug Report")
         appendLine("time: ${info.timestampUtc}")
         appendLine("app: $appVersion (code=$versionCode, $buildType)")
         appendLine("device: Android $androidRelease (SDK $sdkInt), $deviceModel")
+        info.network?.let { appendLine("network: ${it.type}, vpn=${it.vpn}") }
+        val cleanLogin = if (anonymous) null else reporterLogin?.trim()?.lstripAt()?.takeIf { it.isNotEmpty() }
+        appendLine("reporter: ${cleanLogin?.let { "@$it" } ?: "anonymous"}")
         info.backendHost?.let { appendLine("backend: $it") }
         appendLine("stage: ${info.stage.code}")
         info.endpoint?.let { appendLine("endpoint: $it") }
@@ -319,5 +506,23 @@ object SvagaDiagnostics {
         info.webViewErrorCode?.let { appendLine("webview_error_code: $it") }
         info.serverMessage?.let { appendLine("server_message: $it") }
         info.detail?.let { appendLine("detail: $it") }
+        sanitizeText(userComment, maxLen = MAX_COMMENT_LENGTH, allowNewlines = true)?.let {
+            appendLine("user_comment: $it")
+        }
+        if (info.breadcrumbs.isNotEmpty()) {
+            appendLine("breadcrumbs:")
+            info.breadcrumbs.forEach { appendLine("  $it") }
+        }
+        if (info.stacktrace.isNotEmpty()) {
+            appendLine("stacktrace:")
+            info.stacktrace.forEach { appendLine("  $it") }
+        }
     }.trimEnd()
+
+    private fun defaultDeviceModel(): String = listOfNotNull(
+        Build.MANUFACTURER?.takeIf { it.isNotBlank() },
+        Build.MODEL?.takeIf { it.isNotBlank() },
+    ).joinToString(" ").ifBlank { "unknown" }
+
+    private fun String.lstripAt(): String = trimStart('@')
 }

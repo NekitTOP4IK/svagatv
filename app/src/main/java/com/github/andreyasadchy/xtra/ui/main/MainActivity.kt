@@ -78,6 +78,7 @@ import com.github.andreyasadchy.xtra.ui.game.GameMediaFragmentDirections
 import com.github.andreyasadchy.xtra.ui.game.GamePagerFragmentDirections
 import com.github.andreyasadchy.xtra.ui.games.GamesFragmentDirections
 import com.github.andreyasadchy.xtra.svagaplus.SvagaConnectPrompt
+import com.github.andreyasadchy.xtra.svagaplus.SvagaCrashPromptDialog
 import com.github.andreyasadchy.xtra.ui.login.LoginActivity
 import com.github.andreyasadchy.xtra.ui.player.LiveRewind
 import com.github.andreyasadchy.xtra.ui.player.PreparedLiveRewind
@@ -212,7 +213,9 @@ class MainActivity : AppCompatActivity() {
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
         UpdateDialogController(this, viewModel.updater, UpdateHost.MAIN)
-        if (savedInstanceState == null) BetaWelcomeDialog.showIfNeeded(supportFragmentManager, prefs)
+        if (savedInstanceState == null && !SvagaCrashPromptDialog.showIfNeeded(supportFragmentManager, this)) {
+            BetaWelcomeDialog.showIfNeeded(supportFragmentManager, prefs)
+        }
         setNavBarColor(resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT)
         val ignoreCutouts = prefs.getBoolean(C.UI_DRAW_BEHIND_CUTOUTS, false)
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, windowInsets ->

@@ -153,6 +153,13 @@
             app:singleLineTitle="false" />
 
         <Preference
+            android:icon="@drawable/ic_ms_bug_report_24"
+            android:key="report_bug"
+            android:summary="@string/svaga_report_bug_pref_summary"
+            android:title="@string/svaga_report_error"
+            app:singleLineTitle="false" />
+
+        <Preference
             android:icon="@drawable/ic_ms_info_24"
             android:key="about_settings"
             android:title="@string/about"

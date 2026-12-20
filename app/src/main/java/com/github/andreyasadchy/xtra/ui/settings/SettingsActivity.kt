@@ -77,6 +77,7 @@ import com.github.andreyasadchy.xtra.model.ui.SettingsDragListItem
 import com.github.andreyasadchy.xtra.model.ui.SettingsSearchItem
 import com.github.andreyasadchy.xtra.model.ui.UpdateInfo
 import com.github.andreyasadchy.xtra.ui.common.IntegrityDialog
+import com.github.andreyasadchy.xtra.svagaplus.SvagaBugReportDialog
 import com.github.andreyasadchy.xtra.ui.common.SpoilerShield
 import com.github.andreyasadchy.xtra.ui.common.UpdateAvailableDialog
 import com.github.andreyasadchy.xtra.ui.common.UpdateDialogController
@@ -534,6 +535,10 @@ class SettingsActivity : AppCompatActivity() {
             }
             findPreference<Preference>("debug_settings")?.setOnPreferenceClickListener {
                 openSection(SettingsNavGraphDirections.actionGlobalDebugSettingsFragment())
+                true
+            }
+            findPreference<Preference>("report_bug")?.setOnPreferenceClickListener {
+                SvagaBugReportDialog.showManual(childFragmentManager)
                 true
             }
         }

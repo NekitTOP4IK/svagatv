@@ -19,6 +19,7 @@ import coil3.network.NetworkResponseBody
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.util.DebugLogger
 import com.github.andreyasadchy.xtra.devtools.DevTools
+import com.github.andreyasadchy.xtra.svagaplus.SvagaCrashReporter
 import com.github.andreyasadchy.xtra.util.AvifDecoder
 import com.github.andreyasadchy.xtra.util.C
 import android.os.StrictMode
@@ -51,6 +52,7 @@ class ThystTVApp : Application(), Configuration.Provider, SingletonImageLoader.F
     override fun onCreate() {
         super.onCreate()
         INSTANCE = this
+        SvagaCrashReporter.install(this)
         setupStrictMode()
         DevTools.install(this)
     }

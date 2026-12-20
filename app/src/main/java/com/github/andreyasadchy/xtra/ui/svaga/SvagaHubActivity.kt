@@ -21,6 +21,7 @@ import com.github.andreyasadchy.xtra.R
 import com.github.andreyasadchy.xtra.databinding.ActivitySvagaHubBinding
 import com.github.andreyasadchy.xtra.svagaplus.SvagaAuthDialog
 import com.github.andreyasadchy.xtra.svagaplus.SvagaAuthManager
+import com.github.andreyasadchy.xtra.svagaplus.SvagaBugReportDialog
 import com.github.andreyasadchy.xtra.svagaplus.SvagaDiagnosticInfo
 import com.github.andreyasadchy.xtra.svagaplus.SvagaViewerAccount
 import com.github.andreyasadchy.xtra.svagaplus.SvagaViewerRepository
@@ -138,6 +139,12 @@ class SvagaHubActivity : AppCompatActivity() {
                 getString(R.string.svaga_hub_offline_title),
                 errorDiagnostic?.userMessage ?: getString(R.string.svaga_hub_offline_text),
                 getString(R.string.svaga_signin_retry),
+                secondaryAction = errorDiagnostic?.let { diag ->
+                    getString(R.string.svaga_report_error) to {
+                        auth.recordDiagnostic(diag)
+                        SvagaBugReportDialog.showOnce(supportFragmentManager)
+                    }
+                },
             ) { refresh(force = true) }
             account != null && !account.telegramLinked -> showNotice(
                 getString(R.string.svaga_tg_banner_title), getString(R.string.svaga_tg_banner_summary),
@@ -147,12 +154,21 @@ class SvagaHubActivity : AppCompatActivity() {
         }
     }
 
-    private fun showNotice(title: String, text: String, action: String, onAction: () -> Unit) = with(binding) {
+    private fun showNotice(
+        title: String,
+        text: String,
+        action: String,
+        secondaryAction: Pair<String, () -> Unit>? = null,
+        onAction: () -> Unit,
+    ) = with(binding) {
         noticeCard.isVisible = true
         noticeTitle.text = title
         noticeText.text = text
         noticeAction.text = action
         noticeAction.setOnClickListener { onAction() }
+        noticeSecondaryAction.isVisible = secondaryAction != null
+        noticeSecondaryAction.text = secondaryAction?.first
+        noticeSecondaryAction.setOnClickListener { secondaryAction?.second?.invoke() }
     }
 
     private fun openSite() {

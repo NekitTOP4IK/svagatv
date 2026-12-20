@@ -2,8 +2,6 @@ package com.github.andreyasadchy.xtra.svagaplus
 
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.http.SslError
@@ -30,7 +28,6 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
-import androidx.core.content.ContextCompat.getSystemService
 import androidx.core.content.res.use
 import androidx.core.net.toUri
 import androidx.core.view.isVisible
@@ -270,8 +267,12 @@ class SvagaAuthDialog : DialogFragment() {
         callbackHandled = true
         webView?.stopLoading()
         when (callback) {
-            is SvagaOAuth.Callback.Code -> exchange(callback.code, req.redirectUri)
+            is SvagaOAuth.Callback.Code -> {
+                SvagaBreadcrumbs.add("oauth redirect code -> ${SvagaDiagnostics.sanitizeUrl(url)}")
+                exchange(callback.code, req.redirectUri)
+            }
             is SvagaOAuth.Callback.Denied -> {
+                SvagaBreadcrumbs.add("oauth redirect denied -> ${callback.error}")
                 val info = SvagaDiagnosticInfo(
                     stage = SvagaErrorStage.OAUTH_CALLBACK,
                     kind = SvagaErrorKind.OAUTH_DENIED,
@@ -282,9 +283,10 @@ class SvagaAuthDialog : DialogFragment() {
                     detail = SvagaDiagnostics.sanitizeText("oauth_error=${callback.error}"),
                 )
                 authManager.recordDiagnostic(info)
-                showError(info.userMessage, info) { startSignIn() }
+                showError(info.userMessage, authManager.lastDiagnostic.value) { startSignIn() }
             }
             SvagaOAuth.Callback.StateMismatch -> {
+                SvagaBreadcrumbs.add("oauth redirect state mismatch")
                 val info = SvagaDiagnosticInfo(
                     stage = SvagaErrorStage.OAUTH_CALLBACK,
                     kind = SvagaErrorKind.OAUTH_STATE_MISMATCH,
@@ -294,9 +296,10 @@ class SvagaAuthDialog : DialogFragment() {
                     detail = "callback state did not match expected state",
                 )
                 authManager.recordDiagnostic(info)
-                showError(info.userMessage, info) { startSignIn() }
+                showError(info.userMessage, authManager.lastDiagnostic.value) { startSignIn() }
             }
             SvagaOAuth.Callback.Incomplete -> {
+                SvagaBreadcrumbs.add("oauth redirect incomplete")
                 val info = SvagaDiagnosticInfo(
                     stage = SvagaErrorStage.OAUTH_CALLBACK,
                     kind = SvagaErrorKind.OAUTH_INCOMPLETE,
@@ -306,7 +309,7 @@ class SvagaAuthDialog : DialogFragment() {
                     detail = "callback missing code and error",
                 )
                 authManager.recordDiagnostic(info)
-                showError(info.userMessage, info) { startSignIn() }
+                showError(info.userMessage, authManager.lastDiagnostic.value) { startSignIn() }
             }
         }
         return true
@@ -451,18 +454,13 @@ class SvagaAuthDialog : DialogFragment() {
 
     private fun showError(text: String, diagnostic: SvagaDiagnosticInfo? = null, retry: () -> Unit) {
         showMessage(titleView?.text?.takeIf { it.isNotEmpty() }?.toString() ?: panelTitle?.text?.toString().orEmpty(), text)
-        val copyAction = diagnostic?.let { info ->
-            getString(R.string.svaga_copy_debug) to { copyDiagnostic(info) }
+        val reportAction = diagnostic?.let { info ->
+            getString(R.string.svaga_report_error) to {
+                authManager.recordDiagnostic(info)
+                SvagaBugReportDialog.showOnce(childFragmentManager)
+            }
         }
-        showActions(primary = getString(R.string.svaga_signin_retry) to retry, secondary = copyAction)
-    }
-
-    private fun copyDiagnostic(info: SvagaDiagnosticInfo) {
-        val ctx = context ?: return
-        val clipboard = getSystemService(ctx, ClipboardManager::class.java) ?: return
-        val report = authManager.formatDiagnosticReport(info)
-        clipboard.setPrimaryClip(ClipData.newPlainText("svaga_debug_report", report))
-        toast(getString(R.string.svaga_debug_copied))
+        showActions(primary = getString(R.string.svaga_signin_retry) to retry, secondary = reportAction)
     }
 
     private fun revealPage(url: String) {
@@ -528,6 +526,7 @@ class SvagaAuthDialog : DialogFragment() {
 
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
             if (handleRedirect(url)) return
+            SvagaDiagnostics.sanitizeUrl(url)?.let { SvagaBreadcrumbs.add("webview load $it") }
             if (webContainer?.isVisible == true) pageProgress?.isVisible = true
         }
 
@@ -564,7 +563,7 @@ class SvagaAuthDialog : DialogFragment() {
             )
             authManager.recordDiagnostic(info)
             view.stopLoading()
-            showError(info.userMessage, info) { if (linkMode) startTelegramLink() else startSignIn() }
+            showError(info.userMessage, authManager.lastDiagnostic.value) { if (linkMode) startTelegramLink() else startSignIn() }
         }
 
         override fun onReceivedHttpError(
@@ -587,7 +586,7 @@ class SvagaAuthDialog : DialogFragment() {
                 detail = SvagaDiagnostics.sanitizeText(errorResponse.reasonPhrase),
             )
             authManager.recordDiagnostic(info)
-            showError(info.userMessage, info) { if (linkMode) startTelegramLink() else startSignIn() }
+            showError(info.userMessage, authManager.lastDiagnostic.value) { if (linkMode) startTelegramLink() else startSignIn() }
         }
 
         override fun onReceivedSslError(view: WebView, handler: SslErrorHandler, error: SslError) {
@@ -604,7 +603,7 @@ class SvagaAuthDialog : DialogFragment() {
                 detail = "ssl_primary_error=${error.primaryError}",
             )
             authManager.recordDiagnostic(info)
-            showError(info.userMessage, info) { if (linkMode) startTelegramLink() else startSignIn() }
+            showError(info.userMessage, authManager.lastDiagnostic.value) { if (linkMode) startTelegramLink() else startSignIn() }
         }
 
         private fun route(url: String): Boolean = handleRedirect(url) || routeExternal(url)

@@ -66,6 +66,12 @@ class SvagaPlusApi @Inject constructor(
         .writeTimeout(15, TimeUnit.SECONDS)
         .build()
 
+    private val bugReportHttpClient: OkHttpClient = httpClient.newBuilder()
+        .connectTimeout(10, TimeUnit.SECONDS)
+        .readTimeout(15, TimeUnit.SECONDS)
+        .writeTimeout(10, TimeUnit.SECONDS)
+        .build()
+
     fun getBackendUrl(): String =
         SvagaBackend.normalize(context.prefs().getString(PREF_SVAGA_BACKEND_URL, DEFAULT_BACKEND_URL))
             ?: DEFAULT_BACKEND_URL
@@ -340,6 +346,7 @@ class SvagaPlusApi @Inject constructor(
             .header("Authorization", "Bearer $token")
             .build()
         val started = SystemClock.elapsedRealtime()
+        SvagaBreadcrumbs.add("$endpoint -> start")
         try {
             authHttpClient.newCall(req).execute().use { res ->
                 val elapsed = SystemClock.elapsedRealtime() - started
@@ -347,6 +354,7 @@ class SvagaPlusApi @Inject constructor(
                 val bodyObj = parseJsonObjectOrNull(raw)
                 val serverMsg = extractServerMessage(bodyObj)
                 if (!res.isSuccessful) {
+                    SvagaBreadcrumbs.add("$endpoint -> ${res.code} ($elapsed ms)")
                     val info = SvagaDiagnostics.fromHttpFailure(
                         stage = SvagaErrorStage.VERIFY_TOKEN,
                         endpoint = endpoint,
@@ -354,11 +362,13 @@ class SvagaPlusApi @Inject constructor(
                         status = res.code,
                         serverMessage = serverMsg,
                         durationMs = elapsed,
+                        network = SvagaDiagnostics.captureNetwork(context),
                     )
                     logAuthFailure(info)
                     return@use SvagaApiCallResult.Err(info)
                 }
                 if (bodyObj == null) {
+                    SvagaBreadcrumbs.add("$endpoint -> non-JSON ${res.code} ($elapsed ms)")
                     val info = SvagaDiagnostics.fromInvalidResponse(
                         stage = SvagaErrorStage.VERIFY_TOKEN,
                         endpoint = endpoint,
@@ -367,6 +377,7 @@ class SvagaPlusApi @Inject constructor(
                         detail = "non-JSON body (${raw.length} chars)",
                         serverMessage = null,
                         durationMs = elapsed,
+                        network = SvagaDiagnostics.captureNetwork(context),
                     )
                     logAuthFailure(info)
                     return@use SvagaApiCallResult.Err(info)
@@ -374,6 +385,7 @@ class SvagaPlusApi @Inject constructor(
                 val data = unwrapDataObject(bodyObj) ?: bodyObj
                 val login = data["twitch_username"]?.jsonPrimitive?.contentOrNull?.trim()
                 if (login.isNullOrEmpty()) {
+                    SvagaBreadcrumbs.add("$endpoint -> missing twitch_username ($elapsed ms)")
                     val info = SvagaDiagnostics.fromInvalidResponse(
                         stage = SvagaErrorStage.VERIFY_TOKEN,
                         endpoint = endpoint,
@@ -382,10 +394,12 @@ class SvagaPlusApi @Inject constructor(
                         detail = "missing twitch_username in response",
                         serverMessage = serverMsg,
                         durationMs = elapsed,
+                        network = SvagaDiagnostics.captureNetwork(context),
                     )
                     logAuthFailure(info)
                     return@use SvagaApiCallResult.Err(info)
                 }
+                SvagaBreadcrumbs.add("$endpoint -> ${res.code} ($elapsed ms)")
                 val telegramLinked = data["telegram_linked"]?.jsonPrimitive?.booleanOrNull
                     ?: data["is_linked"]?.jsonPrimitive?.booleanOrNull
                     ?: false
@@ -405,12 +419,15 @@ class SvagaPlusApi @Inject constructor(
             }
         } catch (e: Exception) {
             val elapsed = SystemClock.elapsedRealtime() - started
+            val kind = SvagaDiagnostics.classifyException(e)
+            SvagaBreadcrumbs.add("$endpoint -> $kind ($elapsed ms)")
             val info = SvagaDiagnostics.fromException(
                 stage = SvagaErrorStage.VERIFY_TOKEN,
                 endpoint = endpoint,
                 backendUrl = backend,
                 error = e,
                 durationMs = elapsed,
+                network = SvagaDiagnostics.captureNetwork(context),
             )
             logAuthFailure(info)
             SvagaApiCallResult.Err(info)
@@ -438,6 +455,7 @@ class SvagaPlusApi @Inject constructor(
             .build()
         val req = Request.Builder().url(url).header("Accept", "application/json").build()
         val started = SystemClock.elapsedRealtime()
+        SvagaBreadcrumbs.add("$endpoint -> start")
         try {
             authHttpClient.newCall(req).execute().use { res ->
                 val elapsed = SystemClock.elapsedRealtime() - started
@@ -445,6 +463,7 @@ class SvagaPlusApi @Inject constructor(
                 val bodyObj = parseJsonObjectOrNull(raw)
                 val serverMsg = extractServerMessage(bodyObj)
                 if (!res.isSuccessful) {
+                    SvagaBreadcrumbs.add("$endpoint -> ${res.code} ($elapsed ms)")
                     val info = SvagaDiagnostics.fromHttpFailure(
                         stage = SvagaErrorStage.AUTHORIZE_URL,
                         endpoint = endpoint,
@@ -452,11 +471,13 @@ class SvagaPlusApi @Inject constructor(
                         status = res.code,
                         serverMessage = serverMsg,
                         durationMs = elapsed,
+                        network = SvagaDiagnostics.captureNetwork(context),
                     )
                     logAuthFailure(info)
                     return@use SvagaApiCallResult.Err(info)
                 }
                 if (bodyObj == null || bodyObj["success"]?.jsonPrimitive?.booleanOrNull != true) {
+                    SvagaBreadcrumbs.add("$endpoint -> invalid ${res.code} ($elapsed ms)")
                     val info = SvagaDiagnostics.fromInvalidResponse(
                         stage = SvagaErrorStage.AUTHORIZE_URL,
                         endpoint = endpoint,
@@ -465,12 +486,14 @@ class SvagaPlusApi @Inject constructor(
                         detail = if (bodyObj == null) "non-JSON body (${raw.length} chars)" else "success != true",
                         serverMessage = serverMsg,
                         durationMs = elapsed,
+                        network = SvagaDiagnostics.captureNetwork(context),
                     )
                     logAuthFailure(info)
                     return@use SvagaApiCallResult.Err(info)
                 }
                 val authorizeUrl = bodyObj["url"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
                 if (authorizeUrl == null) {
+                    SvagaBreadcrumbs.add("$endpoint -> missing url ($elapsed ms)")
                     val info = SvagaDiagnostics.fromInvalidResponse(
                         stage = SvagaErrorStage.AUTHORIZE_URL,
                         endpoint = endpoint,
@@ -479,20 +502,25 @@ class SvagaPlusApi @Inject constructor(
                         detail = "missing url in response",
                         serverMessage = serverMsg,
                         durationMs = elapsed,
+                        network = SvagaDiagnostics.captureNetwork(context),
                     )
                     logAuthFailure(info)
                     return@use SvagaApiCallResult.Err(info)
                 }
+                SvagaBreadcrumbs.add("$endpoint -> ${res.code} ($elapsed ms)")
                 SvagaApiCallResult.Ok(value = authorizeUrl, statusCode = res.code, durationMs = elapsed)
             }
         } catch (e: Exception) {
             val elapsed = SystemClock.elapsedRealtime() - started
+            val kind = SvagaDiagnostics.classifyException(e)
+            SvagaBreadcrumbs.add("$endpoint -> $kind ($elapsed ms)")
             val info = SvagaDiagnostics.fromException(
                 stage = SvagaErrorStage.AUTHORIZE_URL,
                 endpoint = endpoint,
                 backendUrl = backend,
                 error = e,
                 durationMs = elapsed,
+                network = SvagaDiagnostics.captureNetwork(context),
             )
             logAuthFailure(info)
             SvagaApiCallResult.Err(info)
@@ -512,6 +540,7 @@ class SvagaPlusApi @Inject constructor(
             .post(bodyJson.toRequestBody(JSON_MEDIA_TYPE))
             .build()
         val started = SystemClock.elapsedRealtime()
+        SvagaBreadcrumbs.add("$endpoint -> start")
         try {
             authHttpClient.newCall(req).execute().use { res ->
                 val elapsed = SystemClock.elapsedRealtime() - started
@@ -519,6 +548,7 @@ class SvagaPlusApi @Inject constructor(
                 val bodyObj = parseJsonObjectOrNull(raw)
                 val serverMsg = extractServerMessage(bodyObj)
                 if (!res.isSuccessful) {
+                    SvagaBreadcrumbs.add("$endpoint -> ${res.code} ($elapsed ms)")
                     val info = SvagaDiagnostics.fromHttpFailure(
                         stage = SvagaErrorStage.EXCHANGE_CODE,
                         endpoint = endpoint,
@@ -526,11 +556,13 @@ class SvagaPlusApi @Inject constructor(
                         status = res.code,
                         serverMessage = serverMsg,
                         durationMs = elapsed,
+                        network = SvagaDiagnostics.captureNetwork(context),
                     )
                     logAuthFailure(info)
                     return@use SvagaApiCallResult.Err(info)
                 }
                 if (bodyObj == null || bodyObj["success"]?.jsonPrimitive?.booleanOrNull != true) {
+                    SvagaBreadcrumbs.add("$endpoint -> invalid ${res.code} ($elapsed ms)")
                     val info = SvagaDiagnostics.fromInvalidResponse(
                         stage = SvagaErrorStage.EXCHANGE_CODE,
                         endpoint = endpoint,
@@ -539,12 +571,14 @@ class SvagaPlusApi @Inject constructor(
                         detail = if (bodyObj == null) "non-JSON body (${raw.length} chars)" else "success != true",
                         serverMessage = serverMsg,
                         durationMs = elapsed,
+                        network = SvagaDiagnostics.captureNetwork(context),
                     )
                     logAuthFailure(info)
                     return@use SvagaApiCallResult.Err(info)
                 }
                 val token = bodyObj["token"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
                 if (token == null) {
+                    SvagaBreadcrumbs.add("$endpoint -> missing token ($elapsed ms)")
                     val info = SvagaDiagnostics.fromInvalidResponse(
                         stage = SvagaErrorStage.EXCHANGE_CODE,
                         endpoint = endpoint,
@@ -553,20 +587,93 @@ class SvagaPlusApi @Inject constructor(
                         detail = "missing token in response",
                         serverMessage = serverMsg,
                         durationMs = elapsed,
+                        network = SvagaDiagnostics.captureNetwork(context),
                     )
                     logAuthFailure(info)
                     return@use SvagaApiCallResult.Err(info)
                 }
+                SvagaBreadcrumbs.add("$endpoint -> ${res.code} ($elapsed ms)")
                 SvagaApiCallResult.Ok(value = token, statusCode = res.code, durationMs = elapsed)
             }
         } catch (e: Exception) {
             val elapsed = SystemClock.elapsedRealtime() - started
+            val kind = SvagaDiagnostics.classifyException(e)
+            SvagaBreadcrumbs.add("$endpoint -> $kind ($elapsed ms)")
             val info = SvagaDiagnostics.fromException(
                 stage = SvagaErrorStage.EXCHANGE_CODE,
                 endpoint = endpoint,
                 backendUrl = backend,
                 error = e,
                 durationMs = elapsed,
+                network = SvagaDiagnostics.captureNetwork(context),
+            )
+            logAuthFailure(info)
+            SvagaApiCallResult.Err(info)
+        }
+    }
+
+    suspend fun submitBugReport(
+        payload: JsonObject,
+        bearerToken: String?,
+    ): SvagaApiCallResult<String> = withContext(Dispatchers.IO) {
+        val backend = getBackendUrl()
+        val endpoint = "POST /api/v3/bug-reports"
+        val req = Request.Builder()
+            .url("$backend/api/v3/bug-reports")
+            .header("Accept", "application/json")
+            .apply {
+                if (!bearerToken.isNullOrBlank()) {
+                    header("Authorization", "Bearer $bearerToken")
+                }
+            }
+            .post(payload.toString().toRequestBody(JSON_MEDIA_TYPE))
+            .build()
+        val started = SystemClock.elapsedRealtime()
+        try {
+            bugReportHttpClient.newCall(req).execute().use { res ->
+                val elapsed = SystemClock.elapsedRealtime() - started
+                val raw = res.body.string()
+                val bodyObj = parseJsonObjectOrNull(raw)
+                val serverMsg = extractServerMessage(bodyObj)
+                if (!res.isSuccessful) {
+                    val info = SvagaDiagnostics.fromHttpFailure(
+                        stage = SvagaErrorStage.BUG_REPORT,
+                        endpoint = endpoint,
+                        backendUrl = backend,
+                        status = res.code,
+                        serverMessage = serverMsg,
+                        durationMs = elapsed,
+                        network = SvagaDiagnostics.captureNetwork(context),
+                    )
+                    logAuthFailure(info)
+                    return@use SvagaApiCallResult.Err(info)
+                }
+                val reportId = bodyObj?.get("report_id")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+                if (reportId == null) {
+                    val info = SvagaDiagnostics.fromInvalidResponse(
+                        stage = SvagaErrorStage.BUG_REPORT,
+                        endpoint = endpoint,
+                        backendUrl = backend,
+                        status = res.code,
+                        detail = if (bodyObj == null) "non-JSON body (${raw.length} chars)" else "missing report_id",
+                        serverMessage = serverMsg,
+                        durationMs = elapsed,
+                        network = SvagaDiagnostics.captureNetwork(context),
+                    )
+                    logAuthFailure(info)
+                    return@use SvagaApiCallResult.Err(info)
+                }
+                SvagaApiCallResult.Ok(value = reportId, statusCode = res.code, durationMs = elapsed)
+            }
+        } catch (e: Exception) {
+            val elapsed = SystemClock.elapsedRealtime() - started
+            val info = SvagaDiagnostics.fromException(
+                stage = SvagaErrorStage.BUG_REPORT,
+                endpoint = endpoint,
+                backendUrl = backend,
+                error = e,
+                durationMs = elapsed,
+                network = SvagaDiagnostics.captureNetwork(context),
             )
             logAuthFailure(info)
             SvagaApiCallResult.Err(info)
