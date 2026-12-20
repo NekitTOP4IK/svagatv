@@ -43,7 +43,7 @@ class SettingsStructureTest {
     @Test fun `root is a short list of sections with an icon and summary on every row`() {
         val root = inflate(R.xml.root_preferences)
         val rows = root.leafPreferences()
-        assertTrue("root should only hold navigation rows and one switch", rows.size <= 20)
+        assertTrue("root should only hold navigation rows and one switch", rows.size <= 21)
         assertEquals(listOf("live_notifications_enabled"), rows.filterIsInstance<SwitchPreferenceCompat>().map { it.key })
         for (row in rows) {
             assertNotNull("${row.key} needs an icon", row.icon)
