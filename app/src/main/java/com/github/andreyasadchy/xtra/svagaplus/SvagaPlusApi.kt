@@ -343,8 +343,7 @@ class SvagaPlusApi @Inject constructor(
         }
     }
 
-    suspend fun getViewerMe(token: String): SvagaApiCallResult<SvagaViewerAccount> = withContext(Dispatchers.IO) {
-        val backend = getBackendUrl()
+    suspend fun getViewerMe(token: String, backend: String = getBackendUrl()): SvagaApiCallResult<SvagaViewerAccount> = withContext(Dispatchers.IO) {
         val endpoint = "GET /api/viewer/me"
         val req = Request.Builder()
             .url("$backend/api/viewer/me")
@@ -694,9 +693,9 @@ class SvagaPlusApi @Inject constructor(
         )
     }
 
-    suspend fun fetchServerAliases(token: String): Map<String, String>? = withContext(Dispatchers.IO) {
+    suspend fun fetchServerAliases(token: String, backend: String): Map<String, String>? = withContext(Dispatchers.IO) {
         val req = Request.Builder()
-            .url("${getBackendUrl()}/api/v3/social/aliases")
+            .url("$backend/api/v3/social/aliases")
             .header("Accept", "application/json")
             .header("Authorization", "Bearer $token")
             .build()
@@ -742,34 +741,43 @@ class SvagaPlusApi @Inject constructor(
         put("alias", alias.trim())
     }
 
-    suspend fun upsertServerAlias(login: String, alias: String, token: String): Boolean =
-        postAliases("", aliasEntry(login, alias), token)
+    enum class AliasWriteResult { SAVED, UNKNOWN_TARGET, FAILED }
 
-    suspend fun importServerAliases(entries: List<Map.Entry<String, String>>, token: String): Boolean {
+    suspend fun upsertServerAlias(login: String, alias: String, token: String, backend: String = getBackendUrl()): Boolean =
+        postAliases("", aliasEntry(login, alias), token, backend) == AliasWriteResult.SAVED
+
+    suspend fun importServerAliases(entries: List<Map.Entry<String, String>>, token: String, backend: String): AliasWriteResult {
         val body = buildJsonObject {
             put("aliases", JsonArray(entries.map { aliasEntry(it.key, it.value) }))
         }
-        return postAliases("/import", body, token)
+        return postAliases("/import", body, token, backend)
     }
 
-    private suspend fun postAliases(suffix: String, body: JsonObject, token: String): Boolean = withContext(Dispatchers.IO) {
+    private suspend fun postAliases(suffix: String, body: JsonObject, token: String, backend: String): AliasWriteResult = withContext(Dispatchers.IO) {
         val req = Request.Builder()
-            .url("${getBackendUrl()}/api/v3/social/aliases$suffix")
+            .url("$backend/api/v3/social/aliases$suffix")
             .header("Accept", "application/json")
             .header("Authorization", "Bearer $token")
             .post(body.toString().toRequestBody(JSON_MEDIA_TYPE))
             .build()
         try {
-            httpClient.newCall(req).execute().use { it.isSuccessful }
+            httpClient.newCall(req).execute().use { res ->
+                when {
+                    res.isSuccessful -> AliasWriteResult.SAVED
+                    res.code == 404 && extractServerMessage(parseJsonObjectOrNull(res.body.string())) == "Target account not found" ->
+                        AliasWriteResult.UNKNOWN_TARGET
+                    else -> AliasWriteResult.FAILED
+                }
+            }
         } catch (_: Exception) {
-            false
+            AliasWriteResult.FAILED
         }
     }
 
-    suspend fun deleteServerAlias(aliasOrLogin: String, token: String): Boolean = withContext(Dispatchers.IO) {
+    suspend fun deleteServerAlias(aliasOrLogin: String, token: String, backend: String): Boolean = withContext(Dispatchers.IO) {
         val encoded = encodeSegment(aliasOrLogin.trim())
         val req = Request.Builder()
-            .url("${getBackendUrl()}/api/v3/social/aliases/$encoded")
+            .url("$backend/api/v3/social/aliases/$encoded")
             .header("Accept", "application/json")
             .header("Authorization", "Bearer $token")
             .delete()

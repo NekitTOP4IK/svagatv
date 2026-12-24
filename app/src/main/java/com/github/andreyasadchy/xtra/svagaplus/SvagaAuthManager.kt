@@ -32,6 +32,7 @@ class SvagaAuthManager @Inject constructor(
 
     private val _account = MutableStateFlow<SvagaViewerAccount?>(loadStoredAccount())
     val account: StateFlow<SvagaViewerAccount?> = _account.asStateFlow()
+    @Volatile private var sessionRevision = 0L
 
     val currentToken: String?
         get() = _account.value?.token?.takeIf { it.isNotBlank() }
@@ -45,6 +46,7 @@ class SvagaAuthManager @Inject constructor(
     val lastDiagnostic: StateFlow<SvagaDiagnosticInfo?> = _lastDiagnostic.asStateFlow()
 
     init {
+        aliasManager.selectAccount(_account.value)
         if (currentToken != null) {
             scope.launch {
                 refreshAccount(syncAliases = true)
@@ -162,17 +164,26 @@ class SvagaAuthManager @Inject constructor(
             recordDiagnostic(info)
             return Result.failure(SvagaAuthException(info))
         }
-        val me = when (val res = api.getViewerMe(cleanToken)) {
-            is SvagaApiCallResult.Ok -> res.value
-            is SvagaApiCallResult.Err -> {
-                recordDiagnostic(res.info)
-                if (res.info.httpStatus?.let(::isRejectedTokenStatus) == true) clearAccount()
-                return Result.failure(SvagaAuthException(res.info))
+        val backend = api.getBackendUrl()
+        val revision = sessionRevision
+        val res = api.getViewerMe(cleanToken, backend)
+        val me = synchronized(this) {
+            if (revision != sessionRevision || backend != api.getBackendUrl()) {
+                return Result.failure(IllegalStateException("Account changed during sign-in"))
+            }
+            when (res) {
+                is SvagaApiCallResult.Ok -> res.value.also {
+                    sessionRevision++
+                    persistAccount(it)
+                    setReconnectFlag(false)
+                }
+                is SvagaApiCallResult.Err -> {
+                    recordDiagnostic(res.info)
+                    if (res.info.httpStatus?.let(::isRejectedTokenStatus) == true) clearAccount()
+                    return Result.failure(SvagaAuthException(res.info))
+                }
             }
         }
-        persistAccount(me)
-        _account.value = me
-        setReconnectFlag(false)
         scope.launch {
             aliasManager.syncWithServer(cleanToken)
         }
@@ -181,32 +192,41 @@ class SvagaAuthManager @Inject constructor(
 
     // Telegram confirmation polls this every five seconds. Only session setup needs aliases.
     suspend fun refreshAccount(syncAliases: Boolean = false): SvagaViewerAccount? {
+        val revision = sessionRevision
         val token = currentToken ?: return null
-        return when (val res = api.getViewerMe(token)) {
-            is SvagaApiCallResult.Ok -> {
-                persistAccount(res.value)
-                _account.value = res.value
-                if (syncAliases) aliasManager.syncWithServer(token)
-                res.value
-            }
-            is SvagaApiCallResult.Err -> {
-                recordDiagnostic(res.info)
-                if (res.info.httpStatus?.let(::isRejectedTokenStatus) == true) {
-                    clearAccount()
-                    setReconnectFlag(true)
+        val backend = api.getBackendUrl()
+        val res = api.getViewerMe(token, backend)
+        synchronized(this) {
+            // An old /me response must never rebind aliases after logout or a backend switch.
+            if (revision != sessionRevision || backend != api.getBackendUrl()) return _account.value
+            when (res) {
+                is SvagaApiCallResult.Ok -> persistAccount(res.value)
+                is SvagaApiCallResult.Err -> {
+                    recordDiagnostic(res.info)
+                    if (res.info.httpStatus?.let(::isRejectedTokenStatus) == true) {
+                        clearAccount()
+                        setReconnectFlag(true)
+                    }
+                    return _account.value
                 }
-                _account.value
             }
         }
+        if (syncAliases) aliasManager.syncWithServer(token)
+        return _account.value
     }
 
+    @Synchronized
     fun logout() {
         clearAccount()
         setReconnectFlag(false)
     }
 
+    @Synchronized
     fun onBackendChanged() {
-        _account.value = loadStoredAccount()
+        sessionRevision++
+        val stored = loadStoredAccount()
+        aliasManager.selectAccount(stored)
+        _account.value = stored
         _reconnectNeeded.value = loadReconnectFlag()
         if (currentToken != null) {
             scope.launch {
@@ -215,11 +235,12 @@ class SvagaAuthManager @Inject constructor(
         }
     }
 
+    @Synchronized
     fun overrideTokenForDebug(rawToken: String) {
         val account = _account.value ?: return
+        sessionRevision++
         val updated = account.copy(token = rawToken)
         persistAccount(updated)
-        _account.value = updated
     }
 
     private fun key(base: String): String = base + SvagaBackend.storageSuffix(api.getBackendUrl())
@@ -256,9 +277,12 @@ class SvagaAuthManager @Inject constructor(
             putString(key(KEY_SVAGA_COLOR_BAN_REASON), account.colorBanReason)
             putLong(key(KEY_SVAGA_CHECKED_AT), account.lastCheckedAt)
         }
+        aliasManager.selectAccount(account)
+        _account.value = account
     }
 
     private fun clearAccount() {
+        sessionRevision++
         context.tokenPrefs().edit {
             remove(key(KEY_SVAGA_TOKEN))
             remove(key(KEY_SVAGA_LOGIN))
@@ -268,6 +292,7 @@ class SvagaAuthManager @Inject constructor(
             remove(key(KEY_SVAGA_COLOR_BAN_REASON))
             remove(key(KEY_SVAGA_CHECKED_AT))
         }
+        aliasManager.selectAccount(null)
         _account.value = null
     }
 
