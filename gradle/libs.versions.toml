@@ -1,7 +1,7 @@
 [versions]
 zxing = "3.5.4"
 activity = "1.12.4"
-android-gradle-plugin = "9.1.0"
+android-gradle-plugin = "9.5.3"
 apollo = "4.4.3"
 appcompat = "1.7.1"
 benchmark = "1.5.0"
